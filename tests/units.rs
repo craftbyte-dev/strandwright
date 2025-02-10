@@ -1,0 +1,113 @@
+use strandwright::units::{self, Dimension, System, FATHOM, POUND};
+use strandwright::Error;
+
+fn close(a: f64, b: f64, tol: f64) -> bool {
+    (a - b).abs() <= tol * b.abs().max(1.0)
+}
+
+#[test]
+fn lengths_read_in_every_unit() {
+    assert!(close(units::length("24 mm").unwrap(), 0.024, 1e-12));
+    assert!(close(units::length("24mm").unwrap(), 0.024, 1e-12));
+    assert!(close(units::length("3 in").unwrap(), 0.0762, 1e-12));
+    assert!(close(units::length("120 fathom").unwrap(), 219.456, 1e-12));
+    assert!(close(
+        units::length("1 cable").unwrap(),
+        120.0 * FATHOM,
+        1e-12
+    ));
+    assert!(close(units::length("1.2e3 ft").unwrap(), 365.76, 1e-12));
+}
+
+#[test]
+fn masses_and_forces_read() {
+    assert!(close(units::mass("1 cwt").unwrap(), 112.0 * POUND, 1e-12));
+    assert!(close(units::mass("2.5t").unwrap(), 2500.0, 1e-12));
+    assert!(close(units::force("1 kgf").unwrap(), 9.80665, 1e-12));
+    assert!(close(
+        units::force("2 Tonne  Force").unwrap(),
+        19_613.3,
+        1e-9
+    ));
+    assert!(close(units::force("1 tonf").unwrap(), 9_964.016_418, 1e-9));
+    assert!(close(units::force("12.5 kN").unwrap(), 12_500.0, 1e-12));
+}
+
+#[test]
+fn a_bare_number_is_refused() {
+    match units::length("24") {
+        Err(Error::Parse { text, .. }) => assert!(text.contains("needs a unit")),
+        other => panic!("expected a parse error, got {other:?}"),
+    }
+}
+
+#[test]
+fn unknown_units_and_nonsense_are_refused() {
+    assert!(matches!(
+        units::length("24 furlongs"),
+        Err(Error::Unit { .. })
+    ));
+    assert!(matches!(units::mass("24 mm"), Err(Error::Unit { .. })));
+    assert!(matches!(units::length("mm"), Err(Error::Parse { .. })));
+    assert!(matches!(units::length(""), Err(Error::Parse { .. })));
+    assert!(matches!(units::length("1e999 m"), Err(Error::Parse { .. })));
+}
+
+#[test]
+fn huge_quantities_are_refused() {
+    assert!(matches!(units::length("2e12 m"), Err(Error::Range(_))));
+    assert!(units::length("1e11 m").is_ok());
+}
+
+#[test]
+fn positive_reader_refuses_zero_and_negative() {
+    assert!(units::read_positive(Dimension::Length, "0 m").is_err());
+    assert!(units::read_positive(Dimension::Length, "-3 m").is_err());
+    assert!(units::read_positive(Dimension::Length, "3 m").is_ok());
+}
+
+#[test]
+fn split_keeps_exponents_and_signs() {
+    assert_eq!(units::split_quantity("-2.5e-3 m"), Some((-2.5e-3, "m")));
+    assert_eq!(units::split_quantity("4e"), Some((4.0, "e")));
+    assert_eq!(units::split_quantity("+7 kg"), Some((7.0, "kg")));
+    assert_eq!(units::split_quantity("abc"), None);
+}
+
+#[test]
+fn every_unit_lists_with_its_size() {
+    for d in Dimension::ALL {
+        let listed = units::units_of(d);
+        assert_eq!(listed[0].1, 1.0, "{d:?} lists its base unit first");
+        assert_eq!(
+            listed[0].0.to_ascii_lowercase(),
+            d.base().to_ascii_lowercase()
+        );
+        for (name, size) in listed {
+            assert_eq!(units::factor(d, name), Some(size));
+        }
+    }
+}
+
+#[test]
+fn fixed_never_prints_negative_zero() {
+    assert_eq!(units::fixed(-0.0001, 2), "0.00");
+    assert_eq!(units::fixed(-1.5, 1), "-1.5");
+    assert_eq!(units::fixed(2.345, 0), "2");
+}
+
+#[test]
+fn systems_print_in_their_own_units() {
+    assert_eq!(System::Metric.show(Dimension::Force, 12_500.0), "12.50 kN");
+    assert_eq!(
+        System::Imperial.show(Dimension::Length, 219.456),
+        "120.0 fathom"
+    );
+    assert_eq!(
+        System::Imperial.show(Dimension::Mass, POUND * 10.0),
+        "10.0 lb"
+    );
+    assert_eq!(System::parse(" Imperial ").unwrap(), System::Imperial);
+    assert_eq!(System::parse("si").unwrap(), System::Metric);
+    assert!(System::parse("cubits").is_err());
+}

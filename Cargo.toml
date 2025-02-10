@@ -1,0 +1,15 @@
+[package]
+name = "strandwright"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.84"
+description = "Rope making calculations for a ropewalk: fibres, yarns, strands, lay, strength and splices"
+license = "MIT"
+publish = false
+
+[dependencies]
+clap = { version = "4.5.27", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+thiserror = "2.0.11"
+serde = { version = "1.0.217", features = ["derive"] }
+serde_json = "1.0.138"
+toml = "0.8.20"
