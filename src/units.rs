@@ -417,6 +417,30 @@ pub fn size(text: &str) -> Result<f64> {
     read_positive(Dimension::Length, t)
 }
 
+/// Read a quantity in whichever dimension knows its unit, and express it in another unit
+/// of the same dimension. Returns the value and the dimension it was read as.
+pub fn convert(quantity: &str, unit: &str) -> Result<(f64, Dimension)> {
+    for d in Dimension::ALL {
+        if let Ok(v) = read(d, quantity) {
+            let out = from_base(d, v, unit).ok_or_else(|| {
+                Error::range(format!(
+                    "{quantity} is {} and {unit:?} is not a unit of one",
+                    d.noun()
+                ))
+            })?;
+            if !out.is_finite() {
+                return Err(Error::range(format!("{quantity} has no value in {unit}")));
+            }
+            return Ok((out, d));
+        }
+    }
+    let unit_text = split_quantity(quantity).map(|(_, u)| u).unwrap_or("");
+    Err(Error::Unit {
+        what: "any quantity",
+        unit: unit_text.to_string(),
+    })
+}
+
 /// Round for printing without ever showing "-0".
 pub fn fixed(value: f64, decimals: usize) -> String {
     let s = format!("{value:.decimals$}");
