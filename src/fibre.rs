@@ -1,0 +1,235 @@
+//! The fibres rope is made from, with the properties the rope sums draw on.
+//!
+//! Figures are for the fibre as it comes to the ropewalk, conditioned at 65 per cent relative
+//! humidity and 20 C. A natural fibre varies with the crop and the grade far more than any
+//! table can show, so these are working middles drawn from the textile handbooks, not limits
+//! to design to; a ropery that tests its own yarn should put its own figures in the order book.
+
+use crate::error::{Error, Result};
+
+/// Where a fibre comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// A leaf or bast fibre, cut to the length the plant grew it.
+    Natural,
+    /// Spun from a polymer melt, in any length the maker wants.
+    Synthetic,
+}
+
+/// How well a fibre stands up to sunlight, rot or wear, as the trade grades it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Grade {
+    Poor,
+    Fair,
+    Good,
+    Excellent,
+}
+
+impl Grade {
+    /// The grade as a word for a table.
+    pub fn word(self) -> &'static str {
+        match self {
+            Grade::Poor => "poor",
+            Grade::Fair => "fair",
+            Grade::Good => "good",
+            Grade::Excellent => "excellent",
+        }
+    }
+}
+
+/// One fibre.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fibre {
+    /// The name a ropemaker uses.
+    pub name: &'static str,
+    /// Other names it is ordered under, lower case.
+    pub aliases: &'static [&'static str],
+    pub origin: Origin,
+    /// Density of the fibre substance, kg/m3.
+    pub density: f64,
+    /// Breaking tenacity of a single fibre, dry, N/tex.
+    pub tenacity: f64,
+    /// Wet strength as a fraction of dry: bast fibres are stronger wet.
+    pub wet: f64,
+    /// Strain at break, as a fraction.
+    pub elongation: f64,
+    /// Moisture regain at 65 per cent humidity, as a fraction of the dry weight.
+    pub regain: f64,
+    /// Typical length of a fibre in metres; none for a continuous filament.
+    pub staple: Option<f64>,
+    /// True when a rope of it floats in sea water, hollow fibres and trapped air included.
+    pub floats: bool,
+    /// The temperature it melts or chars at, C.
+    pub melts: f64,
+    pub sunlight: Grade,
+    pub rot: Grade,
+    pub wear: Grade,
+    /// What a ropemaker should know about it.
+    pub note: &'static str,
+}
+
+impl Fibre {
+    /// Breaking stress of the fibre substance in pascals: tenacity times density.
+    pub fn stress(&self) -> f64 {
+        self.tenacity * self.density * 1e6
+    }
+
+    /// Breaking length in kilometres: how long a hanging fibre may be before it breaks under
+    /// its own weight.
+    pub fn breaking_length(&self) -> f64 {
+        self.tenacity / crate::units::G * 1e3
+    }
+
+    /// Strength wet or dry as a fraction of the conditioned figure.
+    pub fn wet_factor(&self, wet: bool) -> f64 {
+        if wet {
+            self.wet
+        } else {
+            1.0
+        }
+    }
+
+    /// True when the fibre is cut to a staple length and holds in a yarn by twist alone.
+    pub fn is_staple(&self) -> bool {
+        self.staple.is_some()
+    }
+}
+
+const NATURAL: &[Fibre] = &[
+    Fibre {
+        name: "manila",
+        aliases: &["abaca", "manila hemp"],
+        origin: Origin::Natural,
+        density: 1500.0,
+        tenacity: 0.40,
+        wet: 1.0,
+        elongation: 0.03,
+        regain: 0.10,
+        staple: Some(2.0),
+        floats: false,
+        melts: 200.0,
+        sunlight: Grade::Good,
+        rot: Grade::Fair,
+        wear: Grade::Good,
+        note: "the best of the hard fibres: long, smooth and even; the standard of natural rope",
+    },
+    Fibre {
+        name: "sisal",
+        aliases: &["agave"],
+        origin: Origin::Natural,
+        density: 1450.0,
+        tenacity: 0.31,
+        wet: 0.95,
+        elongation: 0.025,
+        regain: 0.11,
+        staple: Some(0.9),
+        floats: false,
+        melts: 200.0,
+        sunlight: Grade::Good,
+        rot: Grade::Fair,
+        wear: Grade::Fair,
+        note: "a stiffer, hairier hard fibre; about four fifths the strength of manila",
+    },
+    Fibre {
+        name: "hemp",
+        aliases: &["soft hemp", "russian hemp", "true hemp"],
+        origin: Origin::Natural,
+        density: 1480.0,
+        tenacity: 0.45,
+        wet: 1.1,
+        elongation: 0.02,
+        regain: 0.12,
+        staple: Some(1.5),
+        floats: false,
+        melts: 200.0,
+        sunlight: Grade::Good,
+        rot: Grade::Poor,
+        wear: Grade::Good,
+        note: "the old cordage fibre of the navies; rots unless tarred, stronger wet",
+    },
+    Fibre {
+        name: "flax",
+        aliases: &["linen"],
+        origin: Origin::Natural,
+        density: 1500.0,
+        tenacity: 0.50,
+        wet: 1.2,
+        elongation: 0.02,
+        regain: 0.12,
+        staple: Some(0.5),
+        floats: false,
+        melts: 200.0,
+        sunlight: Grade::Fair,
+        rot: Grade::Fair,
+        wear: Grade::Good,
+        note: "fine and strong, for lines, twines and bolt rope rather than heavy cordage",
+    },
+    Fibre {
+        name: "cotton",
+        aliases: &[],
+        origin: Origin::Natural,
+        density: 1540.0,
+        tenacity: 0.30,
+        wet: 1.1,
+        elongation: 0.07,
+        regain: 0.085,
+        staple: Some(0.028),
+        floats: false,
+        melts: 150.0,
+        sunlight: Grade::Fair,
+        rot: Grade::Poor,
+        wear: Grade::Fair,
+        note: "soft and kind to the hand; short staple, so weak for its size in rope",
+    },
+    Fibre {
+        name: "coir",
+        aliases: &["coco", "coconut"],
+        origin: Origin::Natural,
+        density: 1150.0,
+        tenacity: 0.13,
+        wet: 0.9,
+        elongation: 0.30,
+        regain: 0.10,
+        staple: Some(0.2),
+        floats: true,
+        melts: 200.0,
+        sunlight: Grade::Good,
+        rot: Grade::Excellent,
+        wear: Grade::Poor,
+        note: "weak and stretchy but floats and shrugs off salt water; warps and fenders",
+    },
+    Fibre {
+        name: "jute",
+        aliases: &["hessian"],
+        origin: Origin::Natural,
+        density: 1460.0,
+        tenacity: 0.30,
+        wet: 0.9,
+        elongation: 0.015,
+        regain: 0.1375,
+        staple: Some(2.0),
+        floats: false,
+        melts: 200.0,
+        sunlight: Grade::Poor,
+        rot: Grade::Poor,
+        wear: Grade::Poor,
+        note: "cheap and soft; packing cords, garden twine and the cores of wire rope",
+    },
+];
+
+/// Every fibre in the catalogue.
+pub fn all() -> &'static [Fibre] {
+    NATURAL
+}
+
+/// A fibre by its name or one of its aliases, in any case.
+pub fn named(name: &str) -> Result<&'static Fibre> {
+    let key = name.trim().to_ascii_lowercase();
+    all()
+        .iter()
+        .find(|f| f.name == key || f.aliases.contains(&key.as_str()))
+        .ok_or_else(|| Error::Parse {
+            what: "a fibre",
+            text: name.to_string(),
+        })
+}
