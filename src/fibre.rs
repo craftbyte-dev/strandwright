@@ -217,19 +217,159 @@ const NATURAL: &[Fibre] = &[
     },
 ];
 
-/// Every fibre in the catalogue.
-pub fn all() -> &'static [Fibre] {
-    NATURAL
+const SYNTHETIC: &[Fibre] = &[
+    Fibre {
+        name: "nylon",
+        aliases: &["polyamide", "nylon 6.6", "pa"],
+        origin: Origin::Synthetic,
+        density: 1140.0,
+        tenacity: 0.78,
+        wet: 0.88,
+        elongation: 0.18,
+        regain: 0.04,
+        staple: None,
+        floats: false,
+        melts: 258.0,
+        sunlight: Grade::Fair,
+        rot: Grade::Excellent,
+        wear: Grade::Good,
+        note: "the strongest and stretchiest of the common fibres; mooring and towing lines",
+    },
+    Fibre {
+        name: "polyester",
+        aliases: &["pet", "terylene", "dacron"],
+        origin: Origin::Synthetic,
+        density: 1380.0,
+        tenacity: 0.75,
+        wet: 1.0,
+        elongation: 0.13,
+        regain: 0.004,
+        staple: None,
+        floats: false,
+        melts: 256.0,
+        sunlight: Grade::Good,
+        rot: Grade::Excellent,
+        wear: Grade::Excellent,
+        note: "strong, low stretch and the same wet or dry; the all round rope fibre",
+    },
+    Fibre {
+        name: "polypropylene",
+        aliases: &["pp", "polyprop"],
+        origin: Origin::Synthetic,
+        density: 910.0,
+        tenacity: 0.55,
+        wet: 1.0,
+        elongation: 0.20,
+        regain: 0.0,
+        staple: None,
+        floats: true,
+        melts: 165.0,
+        sunlight: Grade::Poor,
+        rot: Grade::Excellent,
+        wear: Grade::Fair,
+        note: "light, cheap and floats; perishes in sunlight unless stabilised, melts early",
+    },
+    Fibre {
+        name: "polyethylene",
+        aliases: &["pe", "polythene"],
+        origin: Origin::Synthetic,
+        density: 950.0,
+        tenacity: 0.45,
+        wet: 1.0,
+        elongation: 0.20,
+        regain: 0.0,
+        staple: None,
+        floats: true,
+        melts: 135.0,
+        sunlight: Grade::Fair,
+        rot: Grade::Excellent,
+        wear: Grade::Fair,
+        note: "slippery monofilament; fishing and lobster pot lines",
+    },
+    Fibre {
+        name: "hmpe",
+        aliases: &["dyneema", "spectra", "uhmwpe"],
+        origin: Origin::Synthetic,
+        density: 975.0,
+        tenacity: 3.2,
+        wet: 1.0,
+        elongation: 0.035,
+        regain: 0.0,
+        staple: None,
+        floats: true,
+        melts: 147.0,
+        sunlight: Grade::Good,
+        rot: Grade::Excellent,
+        wear: Grade::Excellent,
+        note: "as strong as steel at a seventh the weight; creeps under a steady load",
+    },
+    Fibre {
+        name: "aramid",
+        aliases: &["kevlar", "technora", "twaron"],
+        origin: Origin::Synthetic,
+        density: 1440.0,
+        tenacity: 2.0,
+        wet: 0.95,
+        elongation: 0.035,
+        regain: 0.04,
+        staple: None,
+        floats: false,
+        melts: 450.0,
+        sunlight: Grade::Poor,
+        rot: Grade::Excellent,
+        wear: Grade::Poor,
+        note: "strong and heat proof but cut by its own fibres when bent; keep it out of light",
+    },
+];
+
+/// Every fibre in the catalogue, natural first.
+pub fn all() -> impl Iterator<Item = &'static Fibre> {
+    NATURAL.iter().chain(SYNTHETIC)
 }
 
-/// A fibre by its name or one of its aliases, in any case.
+/// A fibre by its name or one of its aliases, in any case. An unknown name is refused with
+/// the nearest names the catalogue has, since a misspelt fibre is the usual cause.
 pub fn named(name: &str) -> Result<&'static Fibre> {
-    let key = name.trim().to_ascii_lowercase();
-    all()
-        .iter()
-        .find(|f| f.name == key || f.aliases.contains(&key.as_str()))
-        .ok_or_else(|| Error::Parse {
-            what: "a fibre",
-            text: name.to_string(),
-        })
+    let key = name
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    if let Some(f) = all().find(|f| f.name == key || f.aliases.contains(&key.as_str())) {
+        return Ok(f);
+    }
+    let mut near: Vec<(usize, &str)> = all()
+        .flat_map(|f| std::iter::once(f.name).chain(f.aliases.iter().copied()))
+        .map(|n| (distance(&key, n), n))
+        .filter(|&(d, n)| d <= 2.max(n.len() / 3))
+        .collect();
+    near.sort();
+    let hint = match near.first() {
+        Some((_, n)) => format!(" (did you mean {n}?)"),
+        None => String::new(),
+    };
+    Err(Error::Parse {
+        what: "a fibre",
+        text: format!("{name}{hint}"),
+    })
+}
+
+/// The edit distance between two names: letters added, dropped or changed.
+pub fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, &cb) in b.iter().enumerate() {
+            let here = row[j + 1];
+            row[j + 1] = if ca == cb {
+                prev
+            } else {
+                1 + prev.min(here).min(row[j])
+            };
+            prev = here;
+        }
+    }
+    row[b.len()]
 }

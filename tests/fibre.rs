@@ -48,7 +48,7 @@ fn manila_stress_and_breaking_length() {
 
 #[test]
 fn natural_fibres_are_staple_and_hemp_is_stronger_wet() {
-    for f in fibre::all().iter().filter(|f| f.origin == Origin::Natural) {
+    for f in fibre::all().filter(|f| f.origin == Origin::Natural) {
         assert!(f.is_staple(), "{}", f.name);
     }
     let hemp = fibre::named("hemp").unwrap();
@@ -69,4 +69,58 @@ fn coir_floats_and_resists_rot() {
 fn sisal_is_about_four_fifths_of_manila() {
     let ratio = fibre::named("sisal").unwrap().tenacity / fibre::named("manila").unwrap().tenacity;
     assert!((0.7..0.85).contains(&ratio), "{ratio}");
+}
+
+#[test]
+fn synthetics_are_continuous_filament() {
+    let synthetic: Vec<_> = fibre::all()
+        .filter(|f| f.origin == Origin::Synthetic)
+        .collect();
+    assert_eq!(synthetic.len(), 6);
+    for f in synthetic {
+        assert!(!f.is_staple(), "{}", f.name);
+        assert!(f.melts < 500.0);
+    }
+}
+
+#[test]
+fn the_light_synthetics_float() {
+    for name in ["polypropylene", "polyethylene", "dyneema"] {
+        let f = fibre::named(name).unwrap();
+        assert!(f.floats && f.density < 1025.0, "{name}");
+    }
+    assert!(!fibre::named("polyester").unwrap().floats);
+}
+
+#[test]
+fn nylon_loses_strength_wet_and_polyester_does_not() {
+    assert!(fibre::named("nylon 6.6").unwrap().wet < 0.9);
+    assert_eq!(fibre::named("Terylene").unwrap().wet, 1.0);
+}
+
+#[test]
+fn hmpe_is_the_strongest_for_its_weight() {
+    let best = fibre::all()
+        .max_by(|a, b| a.breaking_length().total_cmp(&b.breaking_length()))
+        .unwrap();
+    assert_eq!(best.name, "hmpe");
+}
+
+#[test]
+fn a_misspelt_fibre_suggests_the_nearest_name() {
+    let e = fibre::named("manilla").unwrap_err().to_string();
+    assert!(e.contains("did you mean manila"), "{e}");
+    let e = fibre::named("polyster").unwrap_err().to_string();
+    assert!(e.contains("did you mean polyester"), "{e}");
+    let e = fibre::named("granite").unwrap_err().to_string();
+    assert!(!e.contains("did you mean"), "{e}");
+    assert_eq!(fibre::named("nylon  6.6").unwrap().name, "nylon");
+}
+
+#[test]
+fn edit_distance_counts_changes() {
+    assert_eq!(fibre::distance("", "abc"), 3);
+    assert_eq!(fibre::distance("kitten", "sitting"), 3);
+    assert_eq!(fibre::distance("hemp", "hemp"), 0);
+    assert_eq!(fibre::distance("jute", "jut"), 1);
 }
