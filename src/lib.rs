@@ -10,5 +10,6 @@ pub mod error;
 pub mod fibre;
 pub mod numeric;
 pub mod units;
+pub mod yarn;
 
 pub use error::{Error, Result};
