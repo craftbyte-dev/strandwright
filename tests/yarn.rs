@@ -103,3 +103,77 @@ fn a_cotton_multiplier_of_four_is_a_tex_factor_near_3830() {
     let k = yarn::factor_from_multiplier(4.0);
     assert!((k - 3826.8).abs() < 1.0, "{k}");
 }
+
+fn named(name: &str, tex: f64, twist: f64) -> Yarn {
+    Yarn::new(fibre::named(name).unwrap(), tex, twist).unwrap()
+}
+
+#[test]
+fn an_untwisted_staple_yarn_has_no_strength() {
+    let y = named("hemp", 3000.0, 0.0);
+    assert_eq!(y.grip(), 0.0);
+    assert_eq!(y.breaking_force(), 0.0);
+}
+
+#[test]
+fn a_filament_yarn_is_strongest_untwisted() {
+    let y = named("polyester", 1100.0, 0.0);
+    assert_eq!(y.critical_angle(), 0.0);
+    assert_eq!(y.grip(), 1.0);
+    assert!((y.efficiency() - 0.9).abs() < 1e-12);
+    assert_eq!(y.optimum_twist(), 0.0);
+    assert!(named("polyester", 1100.0, 100.0).tenacity() < y.tenacity());
+}
+
+#[test]
+fn strength_rises_to_an_optimum_then_falls() {
+    let y = named("manila", 3000.0, 0.0);
+    let best = y.optimum_twist();
+    let at = |t: f64| y.with_twist(t).unwrap().efficiency();
+    assert!(best > 0.0);
+    assert!(at(best) > at(best * 0.5));
+    assert!(at(best) > at(best * 1.8));
+}
+
+#[test]
+fn a_rope_yarn_is_best_at_a_lower_angle_than_cotton() {
+    let rope = named("hemp", 3000.0, 0.0);
+    let cotton = named("cotton", 30.0, 0.0);
+    let angle = |y: &Yarn| {
+        y.with_twist(y.optimum_twist())
+            .unwrap()
+            .surface_angle()
+            .to_degrees()
+    };
+    let (a, b) = (angle(&rope), angle(&cotton));
+    assert!((8.0..20.0).contains(&a), "rope yarn optimum at {a} degrees");
+    assert!((18.0..32.0).contains(&b), "cotton optimum at {b} degrees");
+}
+
+#[test]
+fn optimum_efficiency_of_a_rope_yarn_is_about_half() {
+    let y = named("manila", 3000.0, 0.0);
+    let best = y.with_twist(y.optimum_twist()).unwrap();
+    let e = best.efficiency();
+    assert!((0.5..0.7).contains(&e), "{e}");
+    assert!((best.breaking_force() - best.tenacity() * 3000.0).abs() < 1e-9);
+}
+
+#[test]
+fn with_twist_keeps_packing_and_hand() {
+    let mut y = named("sisal", 2000.0, 10.0).packed(0.65).unwrap();
+    y.hand = Hand::S;
+    let z = y.with_twist(30.0).unwrap();
+    assert_eq!(z.packing, 0.65);
+    assert_eq!(z.hand, Hand::S);
+    assert_eq!(z.twist, 30.0);
+    assert!(y.with_twist(-1.0).is_err());
+}
+
+#[test]
+fn bundles_of_filament_keep_more_strength() {
+    assert!(
+        yarn::bundle_efficiency(fibre::named("nylon").unwrap())
+            > yarn::bundle_efficiency(fibre::named("hemp").unwrap())
+    );
+}

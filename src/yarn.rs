@@ -125,6 +125,80 @@ impl Yarn {
     pub fn retraction(&self) -> f64 {
         retraction(self.surface_angle())
     }
+
+    /// The surface angle below which staple fibres slip past one another rather than break,
+    /// in radians: its tangent is three times the square root of diameter over staple
+    /// length, so long fibres in a fine yarn need little twist. A filament cannot slip.
+    pub fn critical_angle(&self) -> f64 {
+        match self.fibre.staple {
+            Some(length) => (3.0 * (self.diameter() / length).sqrt()).atan(),
+            None => 0.0,
+        }
+    }
+
+    /// The share of the fibres held by twist rather than slipping: nothing for an untwisted
+    /// staple yarn, rising smoothly to all of them well past the critical angle.
+    pub fn grip(&self) -> f64 {
+        let critical = self.critical_angle();
+        if critical == 0.0 {
+            return 1.0;
+        }
+        let r = self.surface_angle().tan() / critical.tan();
+        1.0 - (-r * r).exp()
+    }
+
+    /// Yarn strength as a share of the fibres' strength: the bundle share, times the grip,
+    /// times the obliquity.
+    pub fn efficiency(&self) -> f64 {
+        bundle_efficiency(self.fibre) * self.grip() * self.obliquity()
+    }
+
+    /// The yarn's tenacity, N/tex.
+    pub fn tenacity(&self) -> f64 {
+        self.fibre.tenacity * self.efficiency()
+    }
+
+    /// The force that breaks the yarn, N.
+    pub fn breaking_force(&self) -> f64 {
+        self.tenacity() * self.tex
+    }
+
+    /// The twist in turns a metre that makes this yarn strongest, searched up to a surface
+    /// angle of 45 degrees. A filament yarn is strongest untwisted.
+    pub fn optimum_twist(&self) -> f64 {
+        if self.critical_angle() == 0.0 {
+            return 0.0;
+        }
+        let top = twist_for_angle(std::f64::consts::FRAC_PI_4, self.diameter());
+        let mut probe = self.clone();
+        crate::numeric::maximise(
+            |t| {
+                probe.twist = t;
+                probe.efficiency()
+            },
+            0.0,
+            top,
+            90,
+        )
+    }
+
+    /// The same yarn at another twist.
+    pub fn with_twist(&self, twist: f64) -> Result<Yarn> {
+        let mut y = Yarn::new(self.fibre, self.tex, twist)?;
+        y.packing = self.packing;
+        y.hand = self.hand;
+        Ok(y)
+    }
+}
+
+/// The share of the single fibre strength a parallel bundle of them gives: the weakest
+/// fibres break first and throw their load on the rest. Natural fibres vary more.
+pub fn bundle_efficiency(fibre: &Fibre) -> f64 {
+    if fibre.is_staple() {
+        0.7
+    } else {
+        0.9
+    }
 }
 
 /// The diameter of a bundle of a count in tex, of fibre of a density in kg/m3, packed to a
