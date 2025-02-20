@@ -6,6 +6,7 @@
 //! then the questions a ropemaker is asked about the result: what it weighs, what it will
 //! hold, how far it stretches and how much yarn and walk it takes to make.
 
+pub mod count;
 pub mod error;
 pub mod fibre;
 pub mod numeric;
