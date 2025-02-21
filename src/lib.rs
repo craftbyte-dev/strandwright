@@ -9,6 +9,7 @@
 pub mod count;
 pub mod error;
 pub mod fibre;
+pub mod helix;
 pub mod numeric;
 pub mod units;
 pub mod yarn;
