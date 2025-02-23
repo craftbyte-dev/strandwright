@@ -11,6 +11,7 @@ pub mod error;
 pub mod fibre;
 pub mod helix;
 pub mod numeric;
+pub mod packing;
 pub mod units;
 pub mod yarn;
 
