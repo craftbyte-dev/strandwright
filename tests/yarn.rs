@@ -9,11 +9,11 @@ fn manila(tex: f64, twist: f64) -> Yarn {
 
 #[test]
 fn diameter_follows_count_density_and_packing() {
-    // 3000 tex manila packed 0.6: 3 g/m over 1500 kg/m3 is 2 mm2 of fibre, 3.33 mm2 of yarn
+    // 3000 tex manila packed 0.7: 3 g/m over 1500 kg/m3 is 2 mm2 of fibre, 2.86 mm2 of yarn
     let y = manila(3000.0, 0.0);
     let area = PI * y.diameter().powi(2) / 4.0;
-    assert!((area - 3.333e-6).abs() < 1e-9, "{area}");
-    assert!((y.diameter() - 2.06e-3).abs() < 1e-5);
+    assert!((area - 2.857e-6).abs() < 1e-9, "{area}");
+    assert!((y.diameter() - 1.907e-3).abs() < 1e-5);
 }
 
 #[test]
@@ -72,9 +72,9 @@ fn obliquity_falls_as_twist_rises() {
 
 #[test]
 fn filament_yarns_pack_closer() {
-    assert_eq!(yarn::default_packing(fibre::named("manila").unwrap()), 0.6);
-    assert_eq!(yarn::default_packing(fibre::named("nylon").unwrap()), 0.75);
-    let y = manila(1000.0, 10.0).packed(0.75).unwrap();
+    assert_eq!(yarn::default_packing(fibre::named("manila").unwrap()), 0.7);
+    assert_eq!(yarn::default_packing(fibre::named("nylon").unwrap()), 0.8);
+    let y = manila(1000.0, 10.0).packed(0.8).unwrap();
     assert!(y.diameter() < manila(1000.0, 10.0).diameter());
     assert!(manila(1000.0, 10.0).packed(0.95).is_err());
     assert!(manila(1000.0, 10.0).packed(0.05).is_err());

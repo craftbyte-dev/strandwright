@@ -12,7 +12,12 @@ use crate::error::{positive, Error, Result};
 use crate::helix;
 
 /// How full a closed strand's section is of yarn, the yarns flattened by the forming tube.
-pub const YARN_PACKING: f64 = 0.85;
+pub const YARN_PACKING: f64 = 0.9;
+
+/// How far a laid rope closes up below the figure for round strands: laying pulls the strands
+/// together and flattens their sides, so the rope girths about a tenth less than round
+/// strands touching would.
+pub const CLOSING: f64 = 0.9;
 
 /// The yarns a ring of a register plate holds, ring 0 being the single centre hole: as many
 /// round yarns as fit edge to edge on a circle `ring` yarn diameters out.

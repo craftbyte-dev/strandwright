@@ -10,12 +10,13 @@ use crate::error::{positive, Error, Result};
 use crate::fibre::Fibre;
 
 /// How closely fibres pack in a yarn when the trade gives no figure: the share of the yarn's
-/// section that is fibre. Hard fibre rope yarn sits near 0.6, a filament yarn near 0.75.
+/// section that is fibre. A hard twisted rope yarn sits near 0.7, a filament yarn near 0.8;
+/// with these a finished rope weighs what the cordage tables say it should.
 pub fn default_packing(fibre: &Fibre) -> f64 {
     if fibre.is_staple() {
-        0.6
+        0.7
     } else {
-        0.75
+        0.8
     }
 }
 

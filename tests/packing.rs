@@ -62,10 +62,10 @@ fn holes_lie_on_their_rings() {
 
 #[test]
 fn strand_diameter_from_its_fibre() {
-    // 120 ktex of manila at 0.6 in the yarn, yarns straight: 80 mm2 of fibre over 0.51
+    // 120 ktex of manila at 0.6 in the yarn, yarns straight: 80 mm2 of fibre over 0.54
     let d = packing::strand_diameter(120_000.0, 1500.0, 0.6, 0.0).unwrap();
     let area = std::f64::consts::PI * d * d / 4.0;
-    assert!((area - 80e-6 / 0.51).abs() < 1e-9, "{area}");
+    assert!((area - 80e-6 / 0.54).abs() < 1e-9, "{area}");
     let oblique = packing::strand_diameter(120_000.0, 1500.0, 0.6, 0.3).unwrap();
     assert!(oblique > d);
     assert!(packing::strand_diameter(0.0, 1500.0, 0.6, 0.0).is_err());
