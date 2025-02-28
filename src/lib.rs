@@ -8,6 +8,7 @@
 
 pub mod construction;
 pub mod count;
+pub mod design;
 pub mod error;
 pub mod fibre;
 pub mod helix;
