@@ -6,6 +6,7 @@
 //! then the questions a ropemaker is asked about the result: what it weighs, what it will
 //! hold, how far it stretches and how much yarn and walk it takes to make.
 
+pub mod cli;
 pub mod construction;
 pub mod count;
 pub mod design;
@@ -16,6 +17,7 @@ pub mod helix;
 pub mod numeric;
 pub mod packing;
 pub mod rope;
+pub mod table;
 pub mod units;
 pub mod yarn;
 
