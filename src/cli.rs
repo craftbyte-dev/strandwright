@@ -7,6 +7,8 @@ use std::io::Write;
 use clap::{Parser, Subcommand};
 
 use crate::error::{Error, Result};
+use crate::fibre::{self, Fibre, Origin};
+use crate::table::{self, Table};
 use crate::units::{self, Dimension, System};
 
 #[derive(Parser, Debug)]
@@ -37,6 +39,20 @@ enum Command {
     Show {
         /// The quantity with its unit
         quantity: String,
+    },
+    /// List the rope fibres with their strength, stretch and how they stand up to weather
+    Fibres {
+        /// Order by: name, strength, stretch, density or weight for strength
+        #[arg(long, default_value = "catalogue")]
+        sort: String,
+        /// Only the natural or only the synthetic fibres
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Everything the catalogue knows about one fibre
+    Fibre {
+        /// The fibre, by name or another name it goes by
+        name: String,
     },
 }
 
@@ -115,6 +131,125 @@ fn show_command(quantity: &str, sys: System, out: &mut dyn Write) -> Result<u8> 
     Ok(0)
 }
 
+fn yes_no(b: bool) -> String {
+    if b { "yes" } else { "no" }.to_string()
+}
+
+fn percent(fraction: f64, decimals: usize) -> String {
+    format!("{}%", units::fixed(fraction * 100.0, decimals))
+}
+
+fn fibres_command(sort: &str, only: Option<&str>, out: &mut dyn Write) -> Result<u8> {
+    let mut list: Vec<&Fibre> = fibre::all().collect();
+    if let Some(o) = only {
+        let origin = match o.trim().to_ascii_lowercase().as_str() {
+            "natural" => Origin::Natural,
+            "synthetic" | "man made" => Origin::Synthetic,
+            _ => {
+                return Err(Error::Parse {
+                    what: "a fibre origin (natural or synthetic)",
+                    text: o.to_string(),
+                })
+            }
+        };
+        list.retain(|f| f.origin == origin);
+    }
+    match sort.trim().to_ascii_lowercase().as_str() {
+        "catalogue" => {}
+        "name" => list.sort_by_key(|f| f.name),
+        "strength" | "tenacity" => list.sort_by(|a, b| b.tenacity.total_cmp(&a.tenacity)),
+        "stretch" | "elongation" => list.sort_by(|a, b| b.elongation.total_cmp(&a.elongation)),
+        "density" => list.sort_by(|a, b| a.density.total_cmp(&b.density)),
+        "weight" | "length" | "breaking length" => {
+            list.sort_by(|a, b| b.breaking_length().total_cmp(&a.breaking_length()))
+        }
+        other => {
+            return Err(Error::Parse {
+                what: "an order (name, strength, stretch, density or weight)",
+                text: other.to_string(),
+            })
+        }
+    }
+    let mut t = Table::new(&[
+        "fibre", "density", "cN/tex", "wet", "stretch", "regain", "floats", "sun", "rot", "wear",
+    ])
+    .text_columns(&[6, 7, 8, 9]);
+    for f in list {
+        t.row(vec![
+            f.name.to_string(),
+            units::fixed(f.density, 0),
+            units::fixed(f.tenacity * 100.0, 0),
+            units::fixed(f.wet, 2),
+            percent(f.elongation, 1),
+            percent(f.regain, 1),
+            yes_no(f.floats),
+            f.sunlight.word().to_string(),
+            f.rot.word().to_string(),
+            f.wear.word().to_string(),
+        ]);
+    }
+    write_out(out, &t.render())?;
+    write_out(
+        out,
+        "
+density in kg/m3; strength of a single fibre, dry; wet as a share of dry
+",
+    )?;
+    Ok(0)
+}
+
+fn fibre_command(name: &str, out: &mut dyn Write) -> Result<u8> {
+    let f = fibre::named(name)?;
+    let origin = match f.origin {
+        Origin::Natural => "natural",
+        Origin::Synthetic => "synthetic",
+    };
+    let staple = match f.staple {
+        Some(l) => format!("{} m staple", units::fixed(l, 2)),
+        None => "continuous filament".to_string(),
+    };
+    let rows = vec![
+        ("fibre", f.name.to_string()),
+        ("also called", f.aliases.join(", ")),
+        ("origin", format!("{origin}, {staple}")),
+        ("density", format!("{} kg/m3", units::fixed(f.density, 0))),
+        (
+            "tenacity",
+            format!(
+                "{} cN/tex dry, {} wet",
+                units::fixed(f.tenacity * 100.0, 0),
+                units::fixed(f.tenacity * f.wet * 100.0, 0)
+            ),
+        ),
+        (
+            "stress",
+            format!("{} MPa", units::fixed(f.stress() / 1e6, 0)),
+        ),
+        (
+            "breaking length",
+            format!("{} km", units::fixed(f.breaking_length(), 1)),
+        ),
+        ("stretch at break", percent(f.elongation, 1)),
+        ("moisture regain", percent(f.regain, 1)),
+        ("floats", yes_no(f.floats)),
+        ("melts or chars", format!("{} C", units::fixed(f.melts, 0))),
+        ("sunlight", f.sunlight.word().to_string()),
+        ("rot", f.rot.word().to_string()),
+        ("wear", f.wear.word().to_string()),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    write_out(
+        out,
+        &format!(
+            "
+{}
+",
+            f.note
+        ),
+    )?;
+    Ok(0)
+}
+
 /// Run the command line given its arguments, program name first. Returns the exit code for
 /// an answer; an error is returned for `main` to print, and exits 2.
 pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
@@ -143,5 +278,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
     match cli.command {
         Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
         Command::Show { quantity } => show_command(&quantity, sys, out),
+        Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),
+        Command::Fibre { name } => fibre_command(&name, out),
     }
 }

@@ -86,3 +86,44 @@ fn tables_line_up() {
         "a:   1\nbbb: 2\n"
     );
 }
+
+#[test]
+fn fibres_lists_the_catalogue() {
+    let out = ok(&["fibres"]);
+    assert!(out.starts_with("fibre"), "{out}");
+    assert_eq!(out.lines().filter(|l| l.starts_with("manila ")).count(), 1);
+    assert!(out.contains("hmpe"), "{out}");
+    assert!(out.contains("density in kg/m3"), "{out}");
+}
+
+#[test]
+fn fibres_sorts_and_filters() {
+    let out = ok(&["fibres", "--sort", "strength"]);
+    let first = out.lines().nth(1).unwrap();
+    assert!(first.starts_with("hmpe"), "{out}");
+    let out = ok(&["fibres", "--only", "natural", "--sort", "name"]);
+    assert!(out.lines().nth(1).unwrap().starts_with("coir"), "{out}");
+    assert!(!out.contains("nylon"), "{out}");
+    let out = ok(&["fibres", "--sort", "density"]);
+    assert!(
+        out.lines().nth(1).unwrap().starts_with("polypropylene"),
+        "{out}"
+    );
+    assert_eq!(run(&["fibres", "--sort", "colour"]).0, 2);
+    assert_eq!(run(&["fibres", "--only", "mineral"]).0, 2);
+}
+
+#[test]
+fn fibre_shows_one_in_full() {
+    let out = ok(&["fibre", "abaca"]);
+    assert!(out.starts_with("fibre:"), "{out}");
+    assert!(out.contains("manila"), "{out}");
+    assert!(out.contains("600 MPa"), "{out}");
+    assert!(out.contains("2.00 m staple"), "{out}");
+    assert!(out.contains("hard fibres"), "{out}");
+    let out = ok(&["fibre", "dyneema"]);
+    assert!(out.contains("continuous filament"), "{out}");
+    let (code, out) = run(&["fibre", "manilla"]);
+    assert_eq!(code, 2);
+    assert!(out.contains("did you mean manila"), "{out}");
+}
