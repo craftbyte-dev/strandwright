@@ -10,6 +10,7 @@ use crate::error::{Error, Result};
 use crate::fibre::{self, Fibre, Origin};
 use crate::table::{self, Table};
 use crate::units::{self, Dimension, System};
+use crate::yarn::{self as spun, Yarn};
 
 #[derive(Parser, Debug)]
 #[command(
@@ -54,6 +55,33 @@ enum Command {
         /// The fibre, by name or another name it goes by
         name: String,
     },
+    /// A yarn's size, twist angle and strength, and the twist that makes it strongest
+    Yarn(YarnArgs),
+}
+
+#[derive(clap::Args, Debug)]
+struct YarnArgs {
+    /// The fibre
+    #[arg(long)]
+    fibre: String,
+    /// The yarn's count, in any count unit: 3600 tex, 275 m/kg, 300 ft/lb
+    #[arg(long)]
+    count: String,
+    /// The twist, as 40 tpm or 1 tpi
+    #[arg(long, conflicts_with_all = ["angle", "factor"])]
+    twist: Option<String>,
+    /// The twist given as the surface angle, degrees
+    #[arg(long, conflicts_with = "factor")]
+    angle: Option<String>,
+    /// The twist given as a tex twist factor, turns a metre times root tex
+    #[arg(long)]
+    factor: Option<f64>,
+    /// Share of the yarn's section that is fibre
+    #[arg(long)]
+    packing: Option<f64>,
+    /// Also print strength against twist, from none to a 45 degree surface angle
+    #[arg(long)]
+    curve: bool,
 }
 
 /// Write text to the output, turning a failed write into an error.
@@ -250,6 +278,101 @@ fn fibre_command(name: &str, out: &mut dyn Write) -> Result<u8> {
     Ok(0)
 }
 
+fn yarn_command(a: &YarnArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
+    let f = fibre::named(&a.fibre)?;
+    let tex = units::tex(&a.count)?;
+    let mut y = Yarn::new(f, tex, 0.0)?;
+    if let Some(p) = a.packing {
+        y = y.packed(p)?;
+    }
+    let twist = if let Some(t) = &a.twist {
+        units::twist(t)?
+    } else if let Some(deg) = &a.angle {
+        let angle = units::degrees(deg)?;
+        if !(0.0..std::f64::consts::FRAC_PI_2).contains(&angle) {
+            return Err(Error::range(
+                "a surface angle must lie between 0 and 90 degrees",
+            ));
+        }
+        spun::twist_for_angle(angle, y.diameter())
+    } else if let Some(k) = a.factor {
+        spun::twist_for_factor(k, tex)
+    } else {
+        y.optimum_twist()
+    };
+    let y = y.with_twist(twist)?;
+    let best = y.optimum_twist();
+    let best_yarn = y.with_twist(best)?;
+    let td = Dimension::Twist;
+    let mut rows = vec![
+        (
+            "yarn",
+            format!("{} {}", sys.show(Dimension::LinearDensity, tex), f.name),
+        ),
+        (
+            "diameter",
+            format!("{} mm", units::fixed(y.diameter() * 1e3, 2)),
+        ),
+        ("packing", units::fixed(y.packing, 2)),
+        ("twist", sys.show(td, y.twist)),
+        (
+            "surface angle",
+            format!("{} deg", units::fixed(y.surface_angle().to_degrees(), 1)),
+        ),
+        ("twist factor", units::fixed(y.twist_factor(), 0)),
+        ("obliquity", units::fixed(y.obliquity(), 3)),
+        ("fibre per yarn", units::fixed(y.retraction(), 3)),
+    ];
+    if f.is_staple() {
+        rows.push((
+            "slip below",
+            format!("{} deg", units::fixed(y.critical_angle().to_degrees(), 1)),
+        ));
+        rows.push(("fibres gripped", percent(y.grip(), 0)));
+    }
+    rows.extend([
+        ("efficiency", percent(y.efficiency(), 0)),
+        ("tenacity", sys.show(Dimension::Tenacity, y.tenacity())),
+        ("breaks at", sys.show(Dimension::Force, y.breaking_force())),
+    ]);
+    if f.is_staple() {
+        rows.push((
+            "strongest at",
+            format!(
+                "{}, {} deg, {}",
+                sys.show(td, best),
+                units::fixed(best_yarn.surface_angle().to_degrees(), 1),
+                sys.show(Dimension::Force, best_yarn.breaking_force())
+            ),
+        ));
+    } else {
+        rows.push((
+            "strongest at",
+            "no twist: a filament cannot slip".to_string(),
+        ));
+    }
+    write_out(out, &table::pairs(&rows))?;
+    if a.curve {
+        let top = spun::twist_for_angle(std::f64::consts::FRAC_PI_4, y.diameter());
+        let mut t = Table::new(&["twist", "angle", "efficiency", "breaks at"]);
+        for i in 0..=12 {
+            let c = y.with_twist(top * i as f64 / 12.0)?;
+            t.row(vec![
+                sys.show(td, c.twist),
+                units::fixed(c.surface_angle().to_degrees(), 1),
+                percent(c.efficiency(), 1),
+                sys.show(Dimension::Force, c.breaking_force()),
+            ]);
+        }
+        write_out(
+            out, "
+",
+        )?;
+        write_out(out, &t.render())?;
+    }
+    Ok(0)
+}
+
 /// Run the command line given its arguments, program name first. Returns the exit code for
 /// an answer; an error is returned for `main` to print, and exits 2.
 pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
@@ -280,5 +403,6 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Show { quantity } => show_command(&quantity, sys, out),
         Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),
         Command::Fibre { name } => fibre_command(&name, out),
+        Command::Yarn(a) => yarn_command(&a, sys, out),
     }
 }

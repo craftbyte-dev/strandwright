@@ -127,3 +127,112 @@ fn fibre_shows_one_in_full() {
     assert_eq!(code, 2);
     assert!(out.contains("did you mean manila"), "{out}");
 }
+
+#[test]
+fn yarn_defaults_to_its_strongest_twist() {
+    let out = ok(&["yarn", "--fibre", "manila", "--count", "3600 tex"]);
+    let angle = common::number_after(&out, "surface angle");
+    assert!((8.0..20.0).contains(&angle), "{out}");
+    assert!(out.contains("fibres gripped"), "{out}");
+    assert!(out.contains("strongest at"), "{out}");
+}
+
+#[test]
+fn yarn_twist_three_ways_agree() {
+    let by_angle = ok(&[
+        "yarn",
+        "--fibre",
+        "hemp",
+        "--count",
+        "300 ft/lb",
+        "--angle",
+        "15",
+    ]);
+    let twist = common::number_after(&by_angle, "twist");
+    let by_twist = ok(&[
+        "yarn",
+        "--fibre",
+        "hemp",
+        "--count",
+        "300 ft/lb",
+        "--twist",
+        &format!("{twist} tpm"),
+    ]);
+    let a = common::number_after(&by_twist, "surface angle");
+    assert!((a - 15.0).abs() < 0.11, "{by_twist}");
+    let factor = common::number_after(&by_angle, "twist factor");
+    let by_factor = ok(&[
+        "yarn",
+        "--fibre",
+        "hemp",
+        "--count",
+        "300 ft/lb",
+        "--factor",
+        &factor.to_string(),
+    ]);
+    let a = common::number_after(&by_factor, "surface angle");
+    assert!((a - 15.0).abs() < 0.11, "{by_factor}");
+}
+
+#[test]
+fn a_filament_yarn_says_it_cannot_slip() {
+    let out = ok(&[
+        "yarn",
+        "--fibre",
+        "polyester",
+        "--count",
+        "1100 dtex",
+        "--twist",
+        "60 tpm",
+    ]);
+    assert!(out.contains("a filament cannot slip"), "{out}");
+    assert!(!out.contains("fibres gripped"), "{out}");
+}
+
+#[test]
+fn yarn_curve_rises_then_falls() {
+    let out = ok(&["yarn", "--fibre", "sisal", "--count", "4 ktex", "--curve"]);
+    let rows: Vec<&str> = out
+        .lines()
+        .skip_while(|l| !l.starts_with("twist  "))
+        .collect();
+    assert_eq!(rows.len(), 14, "{out}");
+    assert!(rows[1].contains(" 0.0%"), "{out}");
+}
+
+#[test]
+fn yarn_refuses_bad_input() {
+    assert_eq!(run(&["yarn", "--fibre", "silk", "--count", "3 tex"]).0, 2);
+    assert_eq!(run(&["yarn", "--fibre", "hemp", "--count", "3 kg"]).0, 2);
+    assert_eq!(
+        run(&["yarn", "--fibre", "hemp", "--count", "3 tex", "--angle", "95"]).0,
+        2
+    );
+    assert_eq!(
+        run(&[
+            "yarn",
+            "--fibre",
+            "hemp",
+            "--count",
+            "3 tex",
+            "--packing",
+            "2"
+        ])
+        .0,
+        2
+    );
+    let (code, _) = run(&[
+        "yarn", "--fibre", "hemp", "--count", "3 tex", "--angle", "9", "--twist", "4 tpm",
+    ]);
+    assert_eq!(code, 2);
+}
+
+#[test]
+fn degrees_read_bare_or_marked() {
+    use strandwright::units::degrees;
+    assert!((degrees("30").unwrap() - 30f64.to_radians()).abs() < 1e-15);
+    assert!((degrees("30 deg").unwrap() - 30f64.to_radians()).abs() < 1e-15);
+    assert!((degrees(" 12.5 degrees ").unwrap() - 12.5f64.to_radians()).abs() < 1e-15);
+    assert!(degrees("north").is_err());
+    assert!(degrees("1000").is_err());
+}

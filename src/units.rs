@@ -417,6 +417,26 @@ pub fn size(text: &str) -> Result<f64> {
     read_positive(Dimension::Length, t)
 }
 
+/// An angle in degrees, written bare or with "deg", returned in radians. Angles are the one
+/// quantity read without a unit, since a ropemaker gives them in degrees and nothing else.
+pub fn degrees(text: &str) -> Result<f64> {
+    let t = text.trim();
+    let t = t
+        .strip_suffix("degrees")
+        .or_else(|| t.strip_suffix("degree"))
+        .or_else(|| t.strip_suffix("deg"))
+        .unwrap_or(t)
+        .trim();
+    let v: f64 = t.parse().map_err(|_| Error::Parse {
+        what: "an angle in degrees",
+        text: text.to_string(),
+    })?;
+    if !v.is_finite() || v.abs() > 360.0 {
+        return Err(Error::range(format!("{text} is not an angle")));
+    }
+    Ok(v.to_radians())
+}
+
 /// Read a quantity in whichever dimension knows its unit, and express it in another unit
 /// of the same dimension. Returns the value and the dimension it was read as.
 pub fn convert(quantity: &str, unit: &str) -> Result<(f64, Dimension)> {
