@@ -236,3 +236,40 @@ fn degrees_read_bare_or_marked() {
     assert!(degrees("north").is_err());
     assert!(degrees("1000").is_err());
 }
+
+#[test]
+fn measure_reads_a_rope_by_lay_or_by_count() {
+    let a = ok(&["measure", "--size", "24 mm", "--lay", "72 mm"]);
+    let b = ok(&[
+        "measure", "--size", "24 mm", "--lays", "10", "--over", "720 mm",
+    ]);
+    assert_eq!(a, b);
+    let angle = common::number_after(&a, "lay angle");
+    assert!((25.0..40.0).contains(&angle), "{a}");
+    assert!(a.contains("laid:"), "{a}");
+    assert!(a.contains("3.00 diameters"), "{a}");
+}
+
+#[test]
+fn measure_takes_a_girth_and_four_strands() {
+    let out = ok(&[
+        "--imperial",
+        "measure",
+        "--size",
+        "3 in circ",
+        "--lay",
+        "2.5 in",
+        "--strands",
+        "4",
+    ]);
+    assert!(out.contains("3.00 in circ, 4 strands"), "{out}");
+}
+
+#[test]
+fn measure_needs_a_lay() {
+    let (code, out) = run(&["measure", "--size", "24 mm"]);
+    assert_eq!(code, 2);
+    assert!(out.contains("--lays"), "{out}");
+    assert_eq!(run(&["measure", "--size", "24 mm", "--lays", "3"]).0, 2);
+    assert_eq!(run(&["measure", "--size", "24 mm", "--lay", "10 mm"]).0, 2);
+}

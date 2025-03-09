@@ -57,6 +57,24 @@ enum Command {
     },
     /// A yarn's size, twist angle and strength, and the twist that makes it strongest
     Yarn(YarnArgs),
+    /// Read an existing rope's lay angle and hardness from its size and lay length
+    Measure {
+        /// The rope's size: 24 mm, or 3 in circ
+        #[arg(long)]
+        size: String,
+        /// Length of one lay, as 72 mm
+        #[arg(long, conflicts_with = "lays")]
+        lay: Option<String>,
+        /// Lays counted over a length, with --over
+        #[arg(long, requires = "over")]
+        lays: Option<f64>,
+        /// The length the lays were counted over, as 1 m
+        #[arg(long)]
+        over: Option<String>,
+        /// Strands in the rope
+        #[arg(long, default_value_t = 3)]
+        strands: usize,
+    },
 }
 
 #[derive(clap::Args, Debug)]
@@ -373,6 +391,62 @@ fn yarn_command(a: &YarnArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
     Ok(0)
 }
 
+fn measure_command(
+    size: &str,
+    lay: Option<&str>,
+    count: Option<(f64, &str)>,
+    strands: usize,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = units::size(size)?;
+    let lay = match (lay, count) {
+        (Some(l), _) => units::read_positive(Dimension::Length, l)?,
+        (None, Some((n, over))) => {
+            crate::measure::lay_from_count(n, units::read_positive(Dimension::Length, over)?)?
+        }
+        (None, None) => {
+            return Err(Error::spec(
+                "give the --lay, or --lays counted --over a length",
+            ))
+        }
+    };
+    let m = crate::measure::measure(strands, d, lay)?;
+    let h = m.hardness();
+    let rows = vec![
+        ("rope", format!("{}, {strands} strands", sys.size(d))),
+        (
+            "lay length",
+            format!(
+                "{} mm, {} diameters",
+                units::fixed(lay * 1e3, 1),
+                units::fixed(m.ratio(), 2)
+            ),
+        ),
+        (
+            "lay angle",
+            format!("{} deg", units::fixed(m.angle.to_degrees(), 1)),
+        ),
+        (
+            "strands",
+            format!("{} mm across", units::fixed(m.strand * 1e3, 1)),
+        ),
+        ("strand per rope", units::fixed(m.take_up(), 3)),
+        ("turns a fathom", units::fixed(m.turns_in(units::FATHOM), 1)),
+        (
+            "laid",
+            format!(
+                "{} ({} is {} deg)",
+                h.name(),
+                h.name(),
+                units::fixed(h.lay_degrees(), 0)
+            ),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
+
 /// Run the command line given its arguments, program name first. Returns the exit code for
 /// an answer; an error is returned for `main` to print, and exits 2.
 pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
@@ -404,5 +478,15 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),
         Command::Fibre { name } => fibre_command(&name, out),
         Command::Yarn(a) => yarn_command(&a, sys, out),
+        Command::Measure {
+            size,
+            lay,
+            lays,
+            over,
+            strands,
+        } => {
+            let count = lays.zip(over.as_deref());
+            measure_command(&size, lay.as_deref(), count, strands, sys, out)
+        }
     }
 }
