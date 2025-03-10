@@ -273,3 +273,113 @@ fn measure_needs_a_lay() {
     assert_eq!(run(&["measure", "--size", "24 mm", "--lays", "3"]).0, 2);
     assert_eq!(run(&["measure", "--size", "24 mm", "--lay", "10 mm"]).0, 2);
 }
+
+#[test]
+fn design_sets_up_a_manila_hawser() {
+    let out = ok(&["design", "--fibre", "manila", "--size", "24 mm"]);
+    assert!(
+        out.contains("hawser laid, Z (right hand); yarn Z, strand S, rope Z"),
+        "{out}"
+    );
+    assert!(out.contains("yarns a strand:"), "{out}");
+    assert!(out.contains("plate rings 1 + "), "{out}");
+    let kg = common::number_after(&out, "weight");
+    assert!((32.0..42.0).contains(&kg), "{out}");
+    assert!(out.contains("unlays under load"), "{out}");
+    assert!(out.contains("looks:"), "{out}");
+}
+
+#[test]
+fn design_with_a_drilled_plate_keeps_the_yarns() {
+    let out = ok(&[
+        "design",
+        "--fibre",
+        "hemp",
+        "--size",
+        "3 in circ",
+        "--yarns",
+        "25",
+    ]);
+    assert!(out.contains("yarns a strand: 25 "), "{out}");
+    assert!(
+        out.contains("comes out +0.0%") || out.contains("comes out -0.0%"),
+        "{out}"
+    );
+}
+
+#[test]
+fn design_shroud_cable_and_left_hand() {
+    let out = ok(&[
+        "design", "--fibre", "manila", "--size", "30 mm", "--kind", "shroud",
+    ]);
+    assert!(out.contains("heart:"), "{out}");
+    let out = ok(&[
+        "design", "--fibre", "manila", "--size", "60 mm", "--kind", "cable",
+    ]);
+    assert!(
+        out.contains("hawsers:") && out.contains(" 3 of 30"),
+        "{out}"
+    );
+    assert!(out.contains("4500 tex"), "{out}");
+    assert!(out.contains("cable laid, S (left hand)"), "{out}");
+    let out = ok(&[
+        "design", "--fibre", "nylon", "--size", "16 mm", "--lay", "left",
+    ]);
+    assert!(
+        out.contains("hawser laid, S (left hand); yarn S, strand Z, rope S"),
+        "{out}"
+    );
+}
+
+#[test]
+fn design_in_imperial_gives_girth_and_pounds() {
+    let out = ok(&[
+        "--imperial",
+        "design",
+        "--fibre",
+        "manila",
+        "--size",
+        "3 in circ",
+        "--hardness",
+        "hard",
+    ]);
+    assert!(out.contains(" in circ manila"), "{out}");
+    assert!(out.contains(" lb a 100 m"), "{out}");
+    assert!(
+        out.contains("hardness:      hard")
+            || out.contains("hardness: hard")
+            || out.contains("hard\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn design_refuses_bad_orders() {
+    assert_eq!(run(&["design", "--fibre", "manila", "--size", "24"]).0, 2);
+    assert_eq!(
+        run(&["design", "--fibre", "manila", "--size", "24 mm", "--kind", "braid"]).0,
+        2
+    );
+    assert_eq!(
+        run(&[
+            "design",
+            "--fibre",
+            "manila",
+            "--size",
+            "24 mm",
+            "--hardness",
+            "mushy"
+        ])
+        .0,
+        2
+    );
+    assert_eq!(
+        run(&["design", "--fibre", "manila", "--size", "24 mm", "--yarns", "0"]).0,
+        2
+    );
+    assert_eq!(
+        run(&["design", "--fibre", "manila", "--size", "24 mm", "--lay", "up"]).0,
+        2
+    );
+    assert_eq!(run(&["design", "--fibre", "manila", "--size", "2 m"]).0, 2);
+}

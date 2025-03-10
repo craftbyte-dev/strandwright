@@ -119,6 +119,17 @@ impl Spec {
         })
     }
 
+    /// The yarn count to spin: the order's own, or the usual count for the size of the
+    /// three strand rope it is built of, which for a cable is a hawser of half its size.
+    pub fn tex(&self) -> f64 {
+        let size = if self.construction.kind == Kind::Cable {
+            self.diameter / 2.0
+        } else {
+            self.diameter
+        };
+        self.yarn_tex.unwrap_or_else(|| usual_yarn_tex(size))
+    }
+
     /// The angles the hardness sets.
     pub fn angles(&self, yarn_tex: f64) -> Result<Angles> {
         let lay = self.hardness.lay_degrees();
@@ -149,9 +160,7 @@ impl Design {
 
 /// The yarns a strand needs for an order, before rounding to a whole yarn.
 pub fn yarns_exact(spec: &Spec) -> Result<f64> {
-    let tex = spec
-        .yarn_tex
-        .unwrap_or_else(|| usual_yarn_tex(spec.diameter));
+    let tex = spec.tex();
     positive("a yarn count", tex)?;
     let probe = Rope::new(spec.construction, spec.fibre, tex, 100, spec.angles(tex)?)?;
     let g = probe.geometry()?;
@@ -160,9 +169,7 @@ pub fn yarns_exact(spec: &Spec) -> Result<f64> {
 
 /// Design the rope for an order: the yarns a strand needs, rounded to the nearest whole yarn.
 pub fn design(spec: &Spec) -> Result<Design> {
-    let tex = spec
-        .yarn_tex
-        .unwrap_or_else(|| usual_yarn_tex(spec.diameter));
+    let tex = spec.tex();
     let exact = yarns_exact(spec)?;
     let yarns = exact.round().max(1.0) as usize;
     let rope = Rope::new(spec.construction, spec.fibre, tex, yarns, spec.angles(tex)?)?;
@@ -180,9 +187,7 @@ pub fn yarn_tex_for(spec: &Spec, yarns: usize) -> Result<f64> {
     if yarns == 0 {
         return Err(Error::range("a strand needs at least one yarn"));
     }
-    let tex = spec
-        .yarn_tex
-        .unwrap_or_else(|| usual_yarn_tex(spec.diameter));
+    let tex = spec.tex();
     let exact = yarns_exact(spec)?;
     let first = tex * exact / yarns as f64;
     // the yarn angle moves a little with the count, so settle it again at the new count

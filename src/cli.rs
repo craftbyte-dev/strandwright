@@ -6,6 +6,8 @@ use std::io::Write;
 
 use clap::{Parser, Subcommand};
 
+use crate::construction::{Construction, Kind};
+use crate::design::{self, Design, Hardness, Spec};
 use crate::error::{Error, Result};
 use crate::fibre::{self, Fibre, Origin};
 use crate::table::{self, Table};
@@ -75,6 +77,61 @@ enum Command {
         #[arg(long, default_value_t = 3)]
         strands: usize,
     },
+    /// Set up a rope for an order: yarns, twists and lay, and what the rope will weigh
+    Design(RopeArgs),
+}
+
+/// The arguments that order a rope, shared by every command that works on one.
+#[derive(clap::Args, Debug, Clone)]
+struct RopeArgs {
+    /// The fibre
+    #[arg(long)]
+    fibre: String,
+    /// The finished size: 24 mm, or 3 in circ
+    #[arg(long)]
+    size: String,
+    /// hawser (three strand), shroud (four round a heart) or cable (three hawsers)
+    #[arg(long, default_value = "hawser")]
+    kind: String,
+    /// soft, medium or hard
+    #[arg(long, default_value = "medium")]
+    hardness: String,
+    /// The yarn count to spin; the usual count for the size when not given
+    #[arg(long)]
+    yarn: Option<String>,
+    /// Yarns in each strand, when the plate is already drilled; sets the yarn count to suit
+    #[arg(long, conflicts_with = "yarn")]
+    yarns: Option<usize>,
+    /// The hand of the finished rope: right (Z) or left (S); the usual hand when not given
+    #[arg(long)]
+    lay: Option<String>,
+}
+
+impl RopeArgs {
+    /// The order these arguments describe.
+    fn spec(&self) -> Result<Spec> {
+        let kind = Kind::parse(&self.kind)?;
+        let mut spec = Spec::new(kind, fibre::named(&self.fibre)?, units::size(&self.size)?)?;
+        spec.hardness = Hardness::parse(&self.hardness)?;
+        if let Some(y) = &self.yarn {
+            spec.yarn_tex = Some(units::tex(y)?);
+        }
+        if let Some(h) = &self.lay {
+            spec.construction = Construction {
+                kind,
+                lay: spun::Hand::parse(h)?,
+            };
+        }
+        if let Some(n) = self.yarns {
+            spec.yarn_tex = Some(design::yarn_tex_for(&spec, n)?);
+        }
+        Ok(spec)
+    }
+
+    /// The rope designed for this order.
+    fn design(&self) -> Result<Design> {
+        design::design(&self.spec()?)
+    }
 }
 
 #[derive(clap::Args, Debug)]
@@ -447,6 +504,123 @@ fn measure_command(
     Ok(0)
 }
 
+fn degrees_text(radians: f64) -> String {
+    format!("{} deg", units::fixed(radians.to_degrees(), 1))
+}
+
+fn design_command(a: &RopeArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
+    let d = a.design()?;
+    let r = &d.rope;
+    let g = &d.geometry;
+    let y = r.yarn();
+    let strands = r.construction.kind.strands();
+    let plate = crate::packing::plate(r.yarns)?;
+    let plate_text: Vec<String> = plate.iter().map(|n| n.to_string()).collect();
+    let td = Dimension::Twist;
+    let mut rows = vec![
+        (
+            "rope",
+            format!(
+                "{} {} {}",
+                sys.size(g.diameter),
+                r.fibre.name,
+                r.construction.describe()
+            ),
+        ),
+        (
+            "ordered",
+            format!(
+                "{}, comes out {}{}%",
+                sys.size(d.wanted),
+                if d.error() >= 0.0 { "+" } else { "" },
+                units::fixed(d.error() * 100.0, 1)
+            ),
+        ),
+        ("hardness", a.hardness.trim().to_ascii_lowercase()),
+        (
+            "yarn",
+            format!(
+                "{}, {} {}, surface {}",
+                sys.show(Dimension::LinearDensity, r.yarn_tex),
+                sys.show(td, y.twist),
+                y.hand.letter(),
+                degrees_text(r.angles.yarn)
+            ),
+        ),
+        (
+            "yarns a strand",
+            format!("{} (plate rings {})", r.yarns, plate_text.join(" + ")),
+        ),
+        (
+            "strand",
+            format!(
+                "{} mm, {} {}, yarns at {}",
+                units::fixed(g.strand_diameter * 1e3, 1),
+                sys.show(td, g.strand_twist),
+                r.construction.hands()[1].letter(),
+                degrees_text(r.angles.strand)
+            ),
+        ),
+        (
+            "lay",
+            format!(
+                "{} strands at {}, {} mm a turn ({} diameters)",
+                strands,
+                degrees_text(r.angles.lay),
+                units::fixed(g.lay_length * 1e3, 0),
+                units::fixed(g.lay_length / g.rope_diameter, 2)
+            ),
+        ),
+    ];
+    if let Some(h) = g.heart {
+        rows.push(("heart", format!("{} mm", units::fixed(h * 1e3, 1))));
+    }
+    if let Some(c) = g.cable {
+        rows.push((
+            "hawsers",
+            format!(
+                "3 of {} at {}, {} mm a turn",
+                sys.size(g.rope_diameter),
+                degrees_text(r.angles.cable),
+                units::fixed(c.lay * 1e3, 0)
+            ),
+        ));
+    }
+    let coil = 120.0 * units::FATHOM;
+    rows.extend([
+        (
+            "weight",
+            format!(
+                "{} a 100 m, {} a 120 fathom coil",
+                sys.show(Dimension::Mass, g.mass * 100.0),
+                sys.show(Dimension::Mass, g.mass * coil)
+            ),
+        ),
+        (
+            "yarn a metre",
+            format!(
+                "{} m of yarn in each metre of rope",
+                units::fixed(g.yarn_per_metre(strands, r.yarns), 1)
+            ),
+        ),
+    ]);
+    let torque = crate::form::torque_factor(r)?;
+    rows.push((
+        "under load",
+        format!(
+            "{} (torque {} of tension times diameter)",
+            crate::form::behaviour(torque),
+            units::fixed(torque, 3)
+        ),
+    ));
+    rows.push((
+        "looks",
+        crate::form::looks(crate::form::surface_yarn_degrees(r)).to_string(),
+    ));
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
+
 /// Run the command line given its arguments, program name first. Returns the exit code for
 /// an answer; an error is returned for `main` to print, and exits 2.
 pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
@@ -488,5 +662,6 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             let count = lays.zip(over.as_deref());
             measure_command(&size, lay.as_deref(), count, strands, sys, out)
         }
+        Command::Design(a) => design_command(&a, sys, out),
     }
 }
