@@ -20,6 +20,7 @@ pub mod packing;
 pub mod rope;
 pub mod table;
 pub mod units;
+pub mod walk;
 pub mod yarn;
 
 pub use error::{Error, Result};
