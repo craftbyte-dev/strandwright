@@ -79,6 +79,20 @@ enum Command {
     },
     /// Set up a rope for an order: yarns, twists and lay, and what the rope will weigh
     Design(RopeArgs),
+    /// The rope a walk makes, or the walk a rope needs, and the yarn and fibre it takes
+    Walk {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The walk's length, to see what rope it makes
+        #[arg(long, conflicts_with = "length")]
+        walk: Option<String>,
+        /// The finished rope wanted, to see the walk and yarn it needs
+        #[arg(long)]
+        length: Option<String>,
+        /// Yarn lost at each end round the hooks and in the whipping
+        #[arg(long, default_value = "1 fathom")]
+        waste: String,
+    },
 }
 
 /// The arguments that order a rope, shared by every command that works on one.
@@ -621,6 +635,89 @@ fn design_command(a: &RopeArgs, sys: System, out: &mut dyn Write) -> Result<u8> 
     Ok(0)
 }
 
+fn walk_command(
+    a: &RopeArgs,
+    walk: Option<&str>,
+    length: Option<&str>,
+    waste: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let g = &d.geometry;
+    let waste = units::read(Dimension::Length, waste)?;
+    let length = match (walk, length) {
+        (Some(w), _) => {
+            let w =
+                crate::walk::Walk::with_waste(units::read_positive(Dimension::Length, w)?, waste)?;
+            crate::walk::rope_from_walk(&w, g)
+        }
+        (None, Some(l)) => units::read_positive(Dimension::Length, l)?,
+        (None, None) => {
+            return Err(Error::spec(
+                "give the --walk, or the --length of rope wanted",
+            ))
+        }
+    };
+    let b = crate::walk::bill(&d.rope, length, waste)?;
+    let l = Dimension::Length;
+    let m = Dimension::Mass;
+    let rows = vec![
+        (
+            "rope",
+            format!(
+                "{} {} {}",
+                sys.size(g.diameter),
+                d.rope.fibre.name,
+                d.rope.construction.kind.name()
+            ),
+        ),
+        (
+            "walk",
+            format!("{} ({} m)", sys.show(l, b.walk), units::fixed(b.walk, 1)),
+        ),
+        (
+            "rope made",
+            format!("{} ({} m)", sys.show(l, b.rope), units::fixed(b.rope, 1)),
+        ),
+        (
+            "contraction",
+            format!(
+                "{} of yarn for each of rope, {} of the walk comes out as rope",
+                units::fixed(crate::walk::contraction(g), 3),
+                percent(b.rope / b.walk, 0)
+            ),
+        ),
+        ("yarns drawn out", b.yarns.to_string()),
+        (
+            "yarn",
+            format!(
+                "{} m, {}",
+                units::fixed(b.yarn_length, 0),
+                sys.show(m, b.yarn_mass)
+            ),
+        ),
+        (
+            "fibre to buy",
+            format!(
+                "{}, spinning waste {}",
+                sys.show(m, b.fibre_mass),
+                percent(crate::walk::spinning_waste(&d.rope), 0)
+            ),
+        ),
+        (
+            "rope weighs",
+            format!(
+                "{}, {} of the yarn",
+                sys.show(m, b.rope_mass),
+                percent(b.yield_share(), 1)
+            ),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
+
 /// Run the command line given its arguments, program name first. Returns the exit code for
 /// an answer; an error is returned for `main` to print, and exits 2.
 pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
@@ -663,5 +760,11 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             measure_command(&size, lay.as_deref(), count, strands, sys, out)
         }
         Command::Design(a) => design_command(&a, sys, out),
+        Command::Walk {
+            rope,
+            walk,
+            length,
+            waste,
+        } => walk_command(&rope, walk.as_deref(), length.as_deref(), &waste, sys, out),
     }
 }

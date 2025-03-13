@@ -383,3 +383,70 @@ fn design_refuses_bad_orders() {
     );
     assert_eq!(run(&["design", "--fibre", "manila", "--size", "2 m"]).0, 2);
 }
+
+#[test]
+fn walk_shows_what_a_walk_makes() {
+    let out = ok(&[
+        "walk", "--fibre", "hemp", "--size", "24 mm", "--walk", "1000 ft",
+    ]);
+    let made = common::number_after(&out, "rope made");
+    assert!((200.0..250.0).contains(&made), "{out}");
+    assert!(out.contains("yarns drawn out:"), "{out}");
+    assert!(out.contains("spinning waste 10%"), "{out}");
+}
+
+#[test]
+fn walk_for_a_length_round_trips() {
+    let out = ok(&[
+        "walk", "--fibre", "manila", "--size", "24 mm", "--length", "220 m",
+    ]);
+    let walk_m: f64 = out
+        .lines()
+        .find(|l| l.starts_with("walk:"))
+        .and_then(|l| l.split('(').nth(1))
+        .and_then(|t| t.split(' ').next())
+        .unwrap()
+        .parse()
+        .unwrap();
+    let back = ok(&[
+        "walk",
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+        "--walk",
+        &format!("{walk_m} m"),
+    ]);
+    let made: f64 = back
+        .lines()
+        .find(|l| l.starts_with("rope made:"))
+        .and_then(|l| l.split('(').nth(1))
+        .and_then(|t| t.split(' ').next())
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((made - 220.0).abs() < 0.1, "{back}");
+}
+
+#[test]
+fn walk_needs_a_walk_or_a_length() {
+    let (code, out) = run(&["walk", "--fibre", "manila", "--size", "24 mm"]);
+    assert_eq!(code, 2);
+    assert!(out.contains("--walk"), "{out}");
+    assert_eq!(
+        run(&["walk", "--fibre", "manila", "--size", "24 mm", "--walk", "2 m"]).0,
+        2
+    );
+    let out = ok(&[
+        "--imperial",
+        "walk",
+        "--fibre",
+        "polyester",
+        "--size",
+        "2 in circ",
+        "--length",
+        "120 fathom",
+    ]);
+    assert!(out.contains("120.0 fathom"), "{out}");
+    assert!(out.contains("spinning waste 2%"), "{out}");
+}
