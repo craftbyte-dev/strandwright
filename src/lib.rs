@@ -14,6 +14,7 @@ pub mod error;
 pub mod fibre;
 pub mod form;
 pub mod helix;
+pub mod hooks;
 pub mod measure;
 pub mod numeric;
 pub mod packing;
