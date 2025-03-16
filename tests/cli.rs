@@ -450,3 +450,74 @@ fn walk_needs_a_walk_or_a_length() {
     assert!(out.contains("120.0 fathom"), "{out}");
     assert!(out.contains("spinning waste 2%"), "{out}");
 }
+
+#[test]
+fn hooks_counts_the_turns() {
+    let out = ok(&[
+        "hooks", "--fibre", "manila", "--size", "24 mm", "--walk", "300 m",
+    ]);
+    assert!(out.contains("forming hooks:"), "{out}");
+    assert!(out.contains("after-turn:"), "{out}");
+    let laying = common::number_after(&out, "laying hook");
+    let after: f64 = out
+        .lines()
+        .find(|l| l.starts_with("after-turn:"))
+        .unwrap()
+        .split_whitespace()
+        .nth(1)
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(laying, after, "{out}");
+    let minutes = common::number_after(&out, "time");
+    assert!(minutes > 10.0 && minutes < 400.0, "{out}");
+}
+
+#[test]
+fn hooks_harden_first_and_crank() {
+    let out = ok(&[
+        "hooks", "--fibre", "hemp", "--size", "20 mm", "--length", "100 m", "--method", "harden",
+        "--ratio", "4",
+    ]);
+    assert!(out.contains("hardening:"), "{out}");
+    assert!(out.contains("crank:"), "{out}");
+    assert!(!out.contains("after-turn:"), "{out}");
+}
+
+#[test]
+fn hooks_lay_a_cable_twice() {
+    let out = ok(&[
+        "hooks", "--fibre", "manila", "--size", "60 mm", "--kind", "cable", "--length", "100 m",
+    ]);
+    assert!(out.contains("each hawser"), "{out}");
+    assert!(out.contains("cable:"), "{out}");
+    let made: f64 = out
+        .lines()
+        .find(|l| l.starts_with("cable:"))
+        .unwrap()
+        .split("make ")
+        .nth(1)
+        .unwrap()
+        .split(' ')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!((made - 100.0).abs() < 0.1, "{out}");
+}
+
+#[test]
+fn hooks_refuse_bad_settings() {
+    assert_eq!(run(&["hooks", "--fibre", "manila", "--size", "24 mm"]).0, 2);
+    let base = [
+        "hooks", "--fibre", "manila", "--size", "24 mm", "--walk", "300 m",
+    ];
+    let with = |extra: &[&str]| {
+        let mut v: Vec<&str> = base.to_vec();
+        v.extend_from_slice(extra);
+        run(&v).0
+    };
+    assert_eq!(with(&["--method", "spin"]), 2);
+    assert_eq!(with(&["--forming", "0 rpm"]), 2);
+    assert_eq!(with(&["--ratio", "0"]), 2);
+}

@@ -93,6 +93,32 @@ enum Command {
         #[arg(long, default_value = "1 fathom")]
         waste: String,
     },
+    /// The turns of the forming and laying hooks, the sledge's travel and the time it takes
+    Hooks(HooksArgs),
+}
+
+#[derive(clap::Args, Debug)]
+struct HooksArgs {
+    #[command(flatten)]
+    rope: RopeArgs,
+    /// The length the yarns are drawn out to
+    #[arg(long, conflicts_with = "length")]
+    walk: Option<String>,
+    /// The finished rope wanted
+    #[arg(long)]
+    length: Option<String>,
+    /// after-turn (hooks keep turning while laying) or harden-first
+    #[arg(long, default_value = "after-turn")]
+    method: String,
+    /// Speed of the forming hooks
+    #[arg(long, default_value = "60 rpm")]
+    forming: String,
+    /// Speed of the laying hook on the sledge
+    #[arg(long, default_value = "40 rpm")]
+    laying: String,
+    /// Hook turns for each turn of a hand crank, to count the crank's turns
+    #[arg(long)]
+    ratio: Option<f64>,
 }
 
 /// The arguments that order a rope, shared by every command that works on one.
@@ -718,6 +744,106 @@ fn walk_command(
     Ok(0)
 }
 
+fn hooks_command(a: &HooksArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
+    use crate::hooks::{self, Method};
+    let d = a.rope.design()?;
+    let g = &d.geometry;
+    let method = Method::parse(&a.method)?;
+    let drawn = match (&a.walk, &a.length) {
+        (Some(w), _) => units::read_positive(Dimension::Length, w)?,
+        (None, Some(l)) => {
+            let rope = units::read_positive(Dimension::Length, l)?;
+            crate::walk::walk_for_rope(rope, 0.0, g)?
+        }
+        (None, None) => {
+            return Err(Error::spec(
+                "give the --walk, or the --length of rope wanted",
+            ))
+        }
+    };
+    let t = hooks::turns(g, drawn, method)?;
+    let forming_rpm = units::read_positive(Dimension::Rotation, &a.forming)?;
+    let laying_rpm = units::read_positive(Dimension::Rotation, &a.laying)?;
+    let l = Dimension::Length;
+    let stage = if g.cable.is_some() {
+        "each hawser"
+    } else {
+        "the rope"
+    };
+    let mut rows = vec![
+        ("drawn out", sys.show(l, t.drawn)),
+        (
+            "strands formed",
+            format!(
+                "{}, the sledge comes up {}",
+                sys.show(l, t.strand),
+                sys.show(l, t.forming_travel())
+            ),
+        ),
+        (
+            "laid",
+            format!(
+                "{} {stage}, the sledge comes up {}",
+                sys.show(l, t.rope),
+                sys.show(l, t.laying_travel())
+            ),
+        ),
+        (
+            "forming hooks",
+            format!("{} turns each before laying", units::fixed(t.forming, 0)),
+        ),
+        (
+            "laying hook",
+            format!("{} turns", units::fixed(t.laying, 0)),
+        ),
+    ];
+    match method {
+        Method::AfterTurn => rows.push((
+            "after-turn",
+            format!("{} turns each while laying", units::fixed(t.after, 0)),
+        )),
+        Method::HardenFirst => rows.push((
+            "hardening",
+            format!(
+                "{} of the forming turns put back what laying takes out",
+                units::fixed(t.laying, 0)
+            ),
+        )),
+    }
+    if let Some(ratio) = a.ratio {
+        rows.push((
+            "crank",
+            format!(
+                "{} turns forming, {} laying",
+                units::fixed(hooks::crank_turns(t.forming_total(), ratio)?, 0),
+                units::fixed(hooks::crank_turns(t.laying, ratio)?, 0)
+            ),
+        ));
+    }
+    let mut minutes = t.minutes(forming_rpm, laying_rpm)?;
+    if g.cable.is_some() {
+        let (turns, cable) = hooks::cable_turns(g, t.rope)?;
+        rows.push((
+            "cable",
+            format!(
+                "{} turns of the laying hook make {}",
+                units::fixed(turns, 0),
+                sys.show(l, cable)
+            ),
+        ));
+        minutes = 3.0 * minutes + turns / laying_rpm;
+    }
+    rows.push((
+        "time",
+        format!(
+            "{} at the hooks",
+            units::fixed(minutes, 0).to_string() + " min"
+        ),
+    ));
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
+
 /// Run the command line given its arguments, program name first. Returns the exit code for
 /// an answer; an error is returned for `main` to print, and exits 2.
 pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
@@ -766,5 +892,6 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             length,
             waste,
         } => walk_command(&rope, walk.as_deref(), length.as_deref(), &waste, sys, out),
+        Command::Hooks(a) => hooks_command(&a, sys, out),
     }
 }
