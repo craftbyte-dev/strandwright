@@ -118,7 +118,7 @@ fn fibre_shows_one_in_full() {
     let out = ok(&["fibre", "abaca"]);
     assert!(out.starts_with("fibre:"), "{out}");
     assert!(out.contains("manila"), "{out}");
-    assert!(out.contains("600 MPa"), "{out}");
+    assert!(out.contains("540 MPa"), "{out}");
     assert!(out.contains("2.00 m staple"), "{out}");
     assert!(out.contains("hard fibres"), "{out}");
     let out = ok(&["fibre", "dyneema"]);

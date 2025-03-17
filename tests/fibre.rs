@@ -40,10 +40,10 @@ fn fibres_are_found_by_name_or_alias_in_any_case() {
 #[test]
 fn manila_stress_and_breaking_length() {
     let m = fibre::named("manila").unwrap();
-    // 0.40 N/tex at 1500 kg/m3 is 600 MPa
-    assert!((m.stress() - 600e6).abs() < 1.0);
-    // about 40.8 km before a hanging fibre parts under its own weight
-    assert!((m.breaking_length() - 40.79).abs() < 0.01);
+    // 0.36 N/tex at 1500 kg/m3 is 540 MPa
+    assert!((m.stress() - 540e6).abs() < 1.0);
+    // about 36.7 km before a hanging fibre parts under its own weight
+    assert!((m.breaking_length() - 36.71).abs() < 0.01);
 }
 
 #[test]
