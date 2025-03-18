@@ -100,3 +100,94 @@ fn the_old_girth_rule() {
     assert!(strength::old_rule(fibre::named("nylon").unwrap(), 3.0).is_err());
     assert!(strength::old_rule(m, 0.0).is_err());
 }
+
+use strandwright::strength::{Condition, Exposure};
+
+#[test]
+fn a_new_dry_rope_keeps_all_its_strength() {
+    let (f, steps) =
+        strength::condition_factor(fibre::named("manila").unwrap(), &Condition::default()).unwrap();
+    assert_eq!(f, 1.0);
+    assert!(steps.is_empty());
+}
+
+#[test]
+fn wet_and_tarred_hemp() {
+    let hemp = fibre::named("hemp").unwrap();
+    let c = Condition {
+        wet: true,
+        tarred: true,
+        ..Condition::default()
+    };
+    let (f, steps) = strength::condition_factor(hemp, &c).unwrap();
+    assert!((f - 1.1 * 0.8).abs() < 1e-12);
+    assert_eq!(steps.len(), 2);
+}
+
+#[test]
+fn tar_is_for_natural_fibre() {
+    let c = Condition {
+        tarred: true,
+        ..Condition::default()
+    };
+    assert!(strength::condition_factor(fibre::named("nylon").unwrap(), &c).is_err());
+}
+
+#[test]
+fn rope_left_outdoors_weakens_by_its_worst_grade() {
+    let pp = fibre::named("polypropylene").unwrap();
+    let c = Condition {
+        years: 2.0,
+        exposure: Exposure::Outdoors,
+        ..Condition::default()
+    };
+    let (f, _) = strength::condition_factor(pp, &c).unwrap();
+    // poor in sunlight: a quarter a year
+    assert!((f - 0.75f64.powi(2)).abs() < 1e-12);
+    let polyester = fibre::named("polyester").unwrap();
+    let (g, _) = strength::condition_factor(polyester, &c).unwrap();
+    assert!(g > f);
+}
+
+#[test]
+fn tar_slows_rot_outdoors() {
+    let hemp = fibre::named("hemp").unwrap();
+    let bare = Condition {
+        years: 5.0,
+        exposure: Exposure::Outdoors,
+        ..Condition::default()
+    };
+    let tarred = Condition {
+        tarred: true,
+        ..bare
+    };
+    let (b, _) = strength::condition_factor(hemp, &bare).unwrap();
+    let (t, _) = strength::condition_factor(hemp, &tarred).unwrap();
+    assert!(t > b, "tarred {t} bare {b}");
+}
+
+#[test]
+fn stored_rope_ages_slowly() {
+    let c = Condition {
+        years: 10.0,
+        ..Condition::default()
+    };
+    let (f, steps) = strength::condition_factor(fibre::named("cotton").unwrap(), &c).unwrap();
+    assert!((f - 0.99f64.powi(10)).abs() < 1e-12);
+    assert!(
+        steps[0].0.contains("10.0 years stored, 1% a year"),
+        "{:?}",
+        steps
+    );
+    let bad = Condition { years: -1.0, ..c };
+    assert!(strength::condition_factor(fibre::named("cotton").unwrap(), &bad).is_err());
+}
+
+#[test]
+fn exposures_read() {
+    assert_eq!(Exposure::parse("Outside").unwrap(), Exposure::Outdoors);
+    assert_eq!(Exposure::parse("shed").unwrap(), Exposure::Sheltered);
+    assert_eq!(Exposure::parse("dry").unwrap(), Exposure::Stored);
+    assert!(Exposure::parse("underwater").is_err());
+    assert_eq!(Exposure::Sheltered.name(), "sheltered");
+}

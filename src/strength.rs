@@ -134,3 +134,126 @@ pub fn old_rule(fibre: &Fibre, girth_inches: f64) -> Result<f64> {
     };
     Ok(girth_inches * girth_inches / divisor * crate::units::TON * crate::units::G)
 }
+
+/// Where a rope spends its life, which sets how fast it weakens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Exposure {
+    /// Kept dry and dark, in a rope store.
+    Stored,
+    /// Under cover but in damp air, as in a boat shed or a bell tower.
+    Sheltered,
+    /// Out in sun and rain.
+    Outdoors,
+}
+
+impl Exposure {
+    /// Read an exposure by name.
+    pub fn parse(text: &str) -> Result<Exposure> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "stored" | "store" | "indoors" | "dry" => Ok(Exposure::Stored),
+            "sheltered" | "covered" | "shed" => Ok(Exposure::Sheltered),
+            "outdoors" | "outside" | "exposed" | "weather" => Ok(Exposure::Outdoors),
+            _ => Err(Error::Parse {
+                what: "an exposure (stored, sheltered or outdoors)",
+                text: text.to_string(),
+            }),
+        }
+    }
+
+    /// The name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Exposure::Stored => "stored",
+            Exposure::Sheltered => "sheltered",
+            Exposure::Outdoors => "outdoors",
+        }
+    }
+}
+
+/// The state a rope is in when it takes its load.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Condition {
+    pub wet: bool,
+    pub tarred: bool,
+    /// Years since it was made.
+    pub years: f64,
+    pub exposure: Exposure,
+}
+
+impl Default for Condition {
+    fn default() -> Condition {
+        Condition {
+            wet: false,
+            tarred: false,
+            years: 0.0,
+            exposure: Exposure::Stored,
+        }
+    }
+}
+
+/// The share of its strength a tarred rope keeps: the tar protects a natural fibre from rot
+/// but the heat of tarring and the tar's weight in the yarn cost about a fifth of its strength.
+pub const TARRED: f64 = 0.8;
+
+fn yearly_loss(fibre: &Fibre, exposure: Exposure, tarred: bool) -> f64 {
+    use crate::fibre::Grade;
+    let rate = |g: Grade| match g {
+        Grade::Poor => 0.25,
+        Grade::Fair => 0.10,
+        Grade::Good => 0.05,
+        Grade::Excellent => 0.02,
+    };
+    match exposure {
+        Exposure::Stored => 0.01,
+        Exposure::Sheltered => {
+            if tarred {
+                0.02
+            } else {
+                rate(fibre.rot) / 2.0
+            }
+        }
+        Exposure::Outdoors => {
+            let rot = if tarred { 0.04 } else { rate(fibre.rot) };
+            rot.max(rate(fibre.sunlight))
+        }
+    }
+}
+
+/// The share of its new, dry strength a rope of a fibre keeps in a condition, with the steps
+/// named for a report.
+pub fn condition_factor(fibre: &Fibre, c: &Condition) -> Result<(f64, Vec<(String, f64)>)> {
+    if !c.years.is_finite() || c.years < 0.0 {
+        return Err(Error::range(format!(
+            "a rope's age cannot be {} years",
+            c.years
+        )));
+    }
+    if c.tarred && fibre.origin == crate::fibre::Origin::Synthetic {
+        return Err(Error::spec(format!(
+            "{} is not tarred: tar is for natural fibre",
+            fibre.name
+        )));
+    }
+    let mut steps = Vec::new();
+    if c.wet {
+        steps.push(("wet".to_string(), fibre.wet));
+    }
+    if c.tarred {
+        steps.push(("tarred".to_string(), TARRED));
+    }
+    if c.years > 0.0 {
+        let loss = yearly_loss(fibre, c.exposure, c.tarred);
+        let kept = (1.0 - loss).powf(c.years);
+        steps.push((
+            format!(
+                "{} years {}, {}% a year",
+                crate::units::fixed(c.years, 1),
+                c.exposure.name(),
+                crate::units::fixed(loss * 100.0, 0)
+            ),
+            kept,
+        ));
+    }
+    let f = steps.iter().map(|(_, v)| v).product();
+    Ok((f, steps))
+}
