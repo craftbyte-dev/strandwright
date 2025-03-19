@@ -15,6 +15,7 @@ pub mod fibre;
 pub mod form;
 pub mod helix;
 pub mod hooks;
+pub mod knots;
 pub mod measure;
 pub mod numeric;
 pub mod packing;
