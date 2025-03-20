@@ -95,6 +95,32 @@ enum Command {
     },
     /// The turns of the forming and laying hooks, the sledge's travel and the time it takes
     Hooks(HooksArgs),
+    /// What a rope will hold: built up from its yarns, against the tables, and at work
+    Strength(StrengthArgs),
+}
+
+#[derive(clap::Args, Debug)]
+struct StrengthArgs {
+    #[command(flatten)]
+    rope: RopeArgs,
+    /// The rope is wet
+    #[arg(long)]
+    wet: bool,
+    /// The rope is tarred
+    #[arg(long)]
+    tarred: bool,
+    /// Years since the rope was made
+    #[arg(long, default_value_t = 0.0)]
+    years: f64,
+    /// Where it has spent those years: stored, sheltered or outdoors
+    #[arg(long, default_value = "stored")]
+    exposure: String,
+    /// The knot or splice the load comes through
+    #[arg(long)]
+    end: Option<String>,
+    /// What the rope is for, to give its working load; every use when not given
+    #[arg(long = "use")]
+    use_: Option<String>,
 }
 
 #[derive(clap::Args, Debug)]
@@ -844,6 +870,135 @@ fn hooks_command(a: &HooksArgs, sys: System, out: &mut dyn Write) -> Result<u8> 
     Ok(0)
 }
 
+fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
+    use crate::strength::{self, Condition, Exposure};
+    let d = a.rope.design()?;
+    let r = &d.rope;
+    let g = &d.geometry;
+    let s = strength::breaking_force(r)?;
+    let f = Dimension::Force;
+    let mut t = Table::new(&["step", "share", "force"]);
+    let all = s.yarn * s.yarns as f64;
+    t.row(vec![
+        format!("{} yarns pulled straight", s.yarns),
+        String::new(),
+        sys.show(f, all),
+    ]);
+    let mut running = all;
+    for (name, share) in [
+        ("yarns lie at an angle in the strand", s.strand),
+        ("strands lie at an angle in the rope", s.lay),
+        ("hawsers lie at an angle in the cable", s.cable),
+        ("yarns share the load unevenly", s.realisation),
+    ] {
+        if share < 1.0 {
+            running *= share;
+            t.row(vec![
+                name.to_string(),
+                percent(share, 1),
+                sys.show(f, running),
+            ]);
+        }
+    }
+    write_out(
+        out,
+        &format!(
+            "{} {} {}
+
+",
+            sys.size(g.diameter),
+            r.fibre.name,
+            r.construction.kind.name()
+        ),
+    )?;
+    write_out(out, &t.render())?;
+    let guide = strength::guide(r.fibre, r.construction.kind, g.diameter)?;
+    let mut rows = vec![
+        (
+            "built up",
+            format!(
+                "{}, {} of the yarns",
+                sys.show(f, s.force),
+                percent(s.efficiency(), 0)
+            ),
+        ),
+        (
+            "tables give",
+            format!(
+                "{} for a {} {} of this size",
+                sys.show(f, guide),
+                r.fibre.name,
+                r.construction.kind.name()
+            ),
+        ),
+    ];
+    let girth = g.girth() / units::INCH;
+    if let Ok(old) = strength::old_rule(r.fibre, girth) {
+        rows.push(("old girth rule", sys.show(f, old)));
+    }
+    let breaking = s.force.min(guide);
+    rows.push(("taken as", format!("{}, the lower", sys.show(f, breaking))));
+    let c = Condition {
+        wet: a.wet,
+        tarred: a.tarred,
+        years: a.years,
+        exposure: Exposure::parse(&a.exposure)?,
+    };
+    let (kept, steps) = strength::condition_factor(r.fibre, &c)?;
+    let mut now = breaking * kept;
+    let mut extra = Vec::new();
+    for (name, share) in &steps {
+        extra.push((name.clone(), percent(*share, 0)));
+    }
+    let end = a.end.as_deref().map(crate::knots::named).transpose()?;
+    if let Some(e) = end {
+        now *= e.efficiency;
+        extra.push((format!("through a {}", e.name), percent(e.efficiency, 0)));
+    }
+    write_out(
+        out, "
+",
+    )?;
+    write_out(out, &table::pairs(&rows))?;
+    if !extra.is_empty() {
+        let mut ct = Table::new(&["condition", "keeps"]);
+        for (n, v) in extra {
+            ct.row(vec![n, v]);
+        }
+        write_out(
+            out, "
+",
+        )?;
+        write_out(out, &ct.render())?;
+        write_out(
+            out,
+            &format!(
+                "breaks at {}
+",
+                sys.show(f, now)
+            ),
+        )?;
+    }
+    let uses: Vec<&crate::knots::Use> = match &a.use_ {
+        Some(u) => vec![crate::knots::use_named(u)?],
+        None => crate::knots::uses().iter().collect(),
+    };
+    let mut wt = Table::new(&["use", "factor", "working load"]);
+    for u in uses {
+        wt.row(vec![
+            u.name.to_string(),
+            units::fixed(u.factor, 0),
+            sys.show(f, now / u.factor),
+        ]);
+    }
+    write_out(
+        out, "
+",
+    )?;
+    write_out(out, &wt.render())?;
+    Ok(0)
+}
+
 /// Run the command line given its arguments, program name first. Returns the exit code for
 /// an answer; an error is returned for `main` to print, and exits 2.
 pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
@@ -893,5 +1048,6 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             waste,
         } => walk_command(&rope, walk.as_deref(), length.as_deref(), &waste, sys, out),
         Command::Hooks(a) => hooks_command(&a, sys, out),
+        Command::Strength(a) => strength_command(&a, sys, out),
     }
 }

@@ -521,3 +521,90 @@ fn hooks_refuse_bad_settings() {
     assert_eq!(with(&["--forming", "0 rpm"]), 2);
     assert_eq!(with(&["--ratio", "0"]), 2);
 }
+
+#[test]
+fn strength_builds_up_and_takes_the_lower() {
+    let out = ok(&["strength", "--fibre", "manila", "--size", "24 mm"]);
+    assert!(out.contains("yarns pulled straight"), "{out}");
+    assert!(out.contains("strands lie at an angle in the rope"), "{out}");
+    assert!(!out.contains("hawsers lie"), "{out}");
+    assert!(out.contains("tables give:"), "{out}");
+    assert!(out.contains("old girth rule:"), "{out}");
+    assert!(out.contains("taken as:"), "{out}");
+    for u in ["mooring", "static", "towing", "lifting", "shock", "people"] {
+        assert!(out.lines().any(|l| l.starts_with(u)), "{u}: {out}");
+    }
+}
+
+#[test]
+fn strength_in_a_condition_through_a_knot() {
+    let out = ok(&[
+        "strength",
+        "--fibre",
+        "hemp",
+        "--size",
+        "3 in circ",
+        "--wet",
+        "--tarred",
+        "--years",
+        "4",
+        "--exposure",
+        "outdoors",
+        "--end",
+        "bowline",
+        "--use",
+        "lifting",
+    ]);
+    assert!(out.contains("through a bowline"), "{out}");
+    assert!(out.contains("tarred"), "{out}");
+    assert!(out.contains("4.0 years outdoors"), "{out}");
+    assert!(out.contains("breaks at"), "{out}");
+    assert_eq!(
+        out.lines().filter(|l| l.starts_with("lifting")).count(),
+        1,
+        "{out}"
+    );
+    assert!(!out.lines().any(|l| l.starts_with("mooring")), "{out}");
+}
+
+#[test]
+fn strength_of_a_synthetic_has_no_old_rule() {
+    let out = ok(&["strength", "--fibre", "nylon", "--size", "16 mm"]);
+    assert!(!out.contains("old girth rule"), "{out}");
+    assert_eq!(
+        run(&["strength", "--fibre", "nylon", "--size", "16 mm", "--tarred"]).0,
+        2
+    );
+    assert_eq!(
+        run(&["strength", "--fibre", "nylon", "--size", "16 mm", "--end", "granny"]).0,
+        2
+    );
+    assert_eq!(
+        run(&["strength", "--fibre", "nylon", "--size", "16 mm", "--use", "fun"]).0,
+        2
+    );
+    assert_eq!(
+        run(&[
+            "strength",
+            "--fibre",
+            "nylon",
+            "--size",
+            "16 mm",
+            "--exposure",
+            "moon"
+        ])
+        .0,
+        2
+    );
+}
+
+#[test]
+fn a_cable_shows_its_extra_step() {
+    let out = ok(&[
+        "strength", "--fibre", "manila", "--size", "60 mm", "--kind", "cable",
+    ]);
+    assert!(
+        out.contains("hawsers lie at an angle in the cable"),
+        "{out}"
+    );
+}
