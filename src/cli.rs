@@ -97,6 +97,29 @@ enum Command {
     Hooks(HooksArgs),
     /// What a rope will hold: built up from its yarns, against the tables, and at work
     Strength(StrengthArgs),
+    /// List the knots and splices with the strength they keep, and the factor for each use
+    Knots,
+    /// The smallest stock rope that carries a working load
+    Size {
+        /// The fibre
+        #[arg(long)]
+        fibre: String,
+        /// The load the rope must carry at work
+        #[arg(long)]
+        load: String,
+        /// What the rope is for
+        #[arg(long = "use", default_value = "static")]
+        use_: String,
+        /// The knot or splice the load comes through
+        #[arg(long)]
+        end: Option<String>,
+        /// hawser, shroud or cable
+        #[arg(long, default_value = "hawser")]
+        kind: String,
+        /// soft, medium or hard
+        #[arg(long, default_value = "medium")]
+        hardness: String,
+    },
 }
 
 #[derive(clap::Args, Debug)]
@@ -953,7 +976,10 @@ fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Write) -> Resul
     let end = a.end.as_deref().map(crate::knots::named).transpose()?;
     if let Some(e) = end {
         now *= e.efficiency;
-        extra.push((format!("through a {}", e.name), percent(e.efficiency, 0)));
+        extra.push((
+            format!("through {}", with_article(e.name)),
+            percent(e.efficiency, 0),
+        ));
     }
     write_out(
         out, "
@@ -996,6 +1022,99 @@ fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Write) -> Resul
 ",
     )?;
     write_out(out, &wt.render())?;
+    Ok(0)
+}
+
+/// A name with "a" or "an" before it, as English wants.
+pub fn with_article(name: &str) -> String {
+    let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
+    format!("{} {name}", if an { "an" } else { "a" })
+}
+
+fn knots_command(out: &mut dyn Write) -> Result<u8> {
+    let mut t = Table::new(&["knot or splice", "keeps", "note"]).text_columns(&[2]);
+    for k in crate::knots::all() {
+        t.row(vec![
+            k.name.to_string(),
+            percent(k.efficiency, 0),
+            k.note.to_string(),
+        ]);
+    }
+    write_out(out, &t.render())?;
+    let mut u = Table::new(&["use", "factor", "note"]).text_columns(&[2]);
+    for x in crate::knots::uses() {
+        u.row(vec![
+            x.name.to_string(),
+            units::fixed(x.factor, 0),
+            x.note.to_string(),
+        ]);
+    }
+    write_out(
+        out, "
+",
+    )?;
+    write_out(out, &u.render())?;
+    Ok(0)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn size_command(
+    fibre_name: &str,
+    load: &str,
+    use_: &str,
+    end: Option<&str>,
+    kind: &str,
+    hardness: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::select::{self, Job};
+    let end = end.map(crate::knots::named).transpose()?;
+    let job = Job {
+        fibre: fibre::named(fibre_name)?,
+        kind: Kind::parse(kind)?,
+        hardness: Hardness::parse(hardness)?,
+        load: units::read_positive(Dimension::Force, load)?,
+        end,
+        use_: crate::knots::use_named(use_)?,
+    };
+    let (pick, around) = select::choose(&job, sys)?;
+    let f = Dimension::Force;
+    let through = end.map_or(String::new(), |e| {
+        format!(" through {}", with_article(e.name))
+    });
+    write_out(
+        out,
+        &format!(
+            "{} {} {} carries {} for {} (factor {}){through}
+
+",
+            sys.size(pick.diameter),
+            job.fibre.name,
+            job.kind.name(),
+            sys.show(f, job.load),
+            job.use_.name,
+            units::fixed(job.use_.factor, 0)
+        ),
+    )?;
+    let mut t = Table::new(&["size", "breaks at", "working load", "weight", ""]).text_columns(&[4]);
+    for c in around {
+        let mark = if c.diameter == pick.diameter {
+            "chosen"
+        } else if c.working < job.load {
+            "too weak"
+        } else {
+            ""
+        };
+        t.row(vec![
+            sys.size(c.diameter),
+            sys.show(f, c.breaking),
+            sys.show(f, c.working),
+            format!("{} a 100 m", sys.show(Dimension::Mass, c.mass * 100.0)),
+            mark.to_string(),
+        ]);
+    }
+    write_out(out, &t.render())?;
     Ok(0)
 }
 
@@ -1049,5 +1168,23 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         } => walk_command(&rope, walk.as_deref(), length.as_deref(), &waste, sys, out),
         Command::Hooks(a) => hooks_command(&a, sys, out),
         Command::Strength(a) => strength_command(&a, sys, out),
+        Command::Knots => knots_command(out),
+        Command::Size {
+            fibre,
+            load,
+            use_,
+            end,
+            kind,
+            hardness,
+        } => size_command(
+            &fibre,
+            &load,
+            &use_,
+            end.as_deref(),
+            &kind,
+            &hardness,
+            sys,
+            out,
+        ),
     }
 }

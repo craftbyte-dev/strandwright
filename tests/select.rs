@@ -1,0 +1,80 @@
+use strandwright::construction::Kind;
+use strandwright::design::Hardness;
+use strandwright::fibre;
+use strandwright::knots;
+use strandwright::select::{self, Job};
+use strandwright::units::System;
+
+fn job(name: &str, load: f64, use_: &str) -> Job<'static> {
+    Job {
+        fibre: fibre::named(name).unwrap(),
+        kind: Kind::Hawser,
+        hardness: Hardness::Medium,
+        load,
+        end: None,
+        use_: knots::use_named(use_).unwrap(),
+    }
+}
+
+#[test]
+fn the_chosen_size_is_the_smallest_that_carries_the_load() {
+    let j = job("manila", 5000.0, "lifting");
+    let (pick, around) = select::choose(&j, System::Metric).unwrap();
+    assert!(pick.working >= 5000.0);
+    let i = around
+        .iter()
+        .position(|c| c.diameter == pick.diameter)
+        .unwrap();
+    assert!(i == 0 || around[i - 1].working < 5000.0);
+    assert!(around.len() <= 3);
+}
+
+#[test]
+fn a_knot_needs_a_bigger_rope() {
+    let plain = select::choose(&job("manila", 5000.0, "lifting"), System::Metric)
+        .unwrap()
+        .0;
+    let mut j = job("manila", 5000.0, "lifting");
+    let reef = knots::named("reef knot").unwrap();
+    j.end = Some(reef);
+    let knotted = select::choose(&j, System::Metric).unwrap().0;
+    assert!(knotted.diameter > plain.diameter);
+}
+
+#[test]
+fn polyester_is_smaller_than_manila_for_the_same_load() {
+    let m = select::choose(&job("manila", 8000.0, "static"), System::Metric)
+        .unwrap()
+        .0;
+    let p = select::choose(&job("polyester", 8000.0, "static"), System::Metric)
+        .unwrap()
+        .0;
+    assert!(p.diameter < m.diameter);
+}
+
+#[test]
+fn imperial_sizes_go_by_the_quarter_inch_of_girth() {
+    let sizes = select::stock_sizes(System::Imperial);
+    assert_eq!(sizes.len(), 39);
+    let girth = sizes[0] * std::f64::consts::PI / 0.0254;
+    assert!((girth - 0.5).abs() < 1e-12);
+    let (pick, _) = select::choose(&job("hemp", 2000.0, "static"), System::Imperial).unwrap();
+    let quarters = pick.diameter * std::f64::consts::PI / 0.0254 * 4.0;
+    assert!((quarters - quarters.round()).abs() < 1e-9);
+}
+
+#[test]
+fn an_impossible_load_is_refused() {
+    let e = select::choose(&job("coir", 5e6, "people"), System::Metric).unwrap_err();
+    assert!(e.to_string().contains("no stock coir hawser"), "{e}");
+    assert!(select::choose(&job("coir", 0.0, "people"), System::Metric).is_err());
+}
+
+#[test]
+fn candidates_take_the_lower_strength() {
+    let j = job("hemp", 1000.0, "static");
+    let c = select::candidate(&j, 0.024).unwrap();
+    let guide = strandwright::strength::guide(j.fibre, Kind::Hawser, 0.024).unwrap();
+    assert!(c.breaking <= guide + 1e-9);
+    assert!((c.working - c.breaking / 5.0).abs() < 1e-9);
+}

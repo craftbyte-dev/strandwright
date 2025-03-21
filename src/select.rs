@@ -1,0 +1,97 @@
+//! Choosing a rope for a job: the smallest stock size whose working load covers the load.
+//!
+//! Rope is sold in stock sizes, by the millimetre across in metric countries and by the
+//! quarter inch of girth in the old trade. For each size the breaking force is taken as the
+//! lower of the figure built up from its yarns and the tables' guide, then cut by the knot or
+//! splice and the use's factor.
+
+use crate::construction::Kind;
+use crate::design::{self, Hardness, Spec};
+use crate::error::{positive, Error, Result};
+use crate::fibre::Fibre;
+use crate::knots::{Termination, Use};
+use crate::strength;
+use crate::units::{System, INCH};
+
+/// The stock diameters a metric rope is sold in, m.
+pub const METRIC_SIZES: [f64; 26] = [
+    0.004, 0.005, 0.006, 0.008, 0.010, 0.012, 0.014, 0.016, 0.018, 0.020, 0.022, 0.024, 0.026,
+    0.028, 0.030, 0.032, 0.036, 0.040, 0.044, 0.048, 0.052, 0.056, 0.060, 0.064, 0.072, 0.080,
+];
+
+/// The stock sizes in a system, as diameters in metres: millimetres for metric, girths from
+/// half an inch to ten inches by the quarter for imperial.
+pub fn stock_sizes(sys: System) -> Vec<f64> {
+    match sys {
+        System::Metric => METRIC_SIZES.to_vec(),
+        System::Imperial => (2..=40)
+            .map(|q| q as f64 * 0.25 * INCH / std::f64::consts::PI)
+            .collect(),
+    }
+}
+
+/// One stock size worked out for a job.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Candidate {
+    /// Diameter, m.
+    pub diameter: f64,
+    /// Breaking force taken, N.
+    pub breaking: f64,
+    /// Working load after the end and the use, N.
+    pub working: f64,
+    /// Weight, kg/m.
+    pub mass: f64,
+}
+
+/// What a job needs of a rope.
+#[derive(Debug, Clone, Copy)]
+pub struct Job<'a> {
+    pub fibre: &'static Fibre,
+    pub kind: Kind,
+    pub hardness: Hardness,
+    pub load: f64,
+    pub end: Option<&'a Termination>,
+    pub use_: &'a Use,
+}
+
+/// Work out one size for a job.
+pub fn candidate(job: &Job, diameter: f64) -> Result<Candidate> {
+    let mut spec = Spec::new(job.kind, job.fibre, diameter)?;
+    spec.hardness = job.hardness;
+    let d = design::design(&spec)?;
+    let built = strength::breaking_force(&d.rope)?.force;
+    let guide = strength::guide(job.fibre, job.kind, diameter)?;
+    let breaking = built.min(guide);
+    Ok(Candidate {
+        diameter,
+        breaking,
+        working: crate::knots::working_load(breaking, job.end, job.use_),
+        mass: d.geometry.mass,
+    })
+}
+
+/// The smallest stock size that carries the load, and the sizes either side of it.
+pub fn choose(job: &Job, sys: System) -> Result<(Candidate, Vec<Candidate>)> {
+    positive("a working load", job.load)?;
+    let sizes = stock_sizes(sys);
+    let mut all = Vec::new();
+    for &d in &sizes {
+        if job.kind == Kind::Cable && d < 0.016 {
+            continue;
+        }
+        all.push(candidate(job, d)?);
+    }
+    let i = all
+        .iter()
+        .position(|c| c.working >= job.load)
+        .ok_or_else(|| {
+            Error::range(format!(
+                "no stock {} {} carries that load; split it between ropes or use a stronger fibre",
+                job.fibre.name,
+                job.kind.name()
+            ))
+        })?;
+    let lo = i.saturating_sub(1);
+    let hi = (i + 2).min(all.len());
+    Ok((all[i].clone(), all[lo..hi].to_vec()))
+}

@@ -608,3 +608,46 @@ fn a_cable_shows_its_extra_step() {
         "{out}"
     );
 }
+
+#[test]
+fn knots_lists_ends_and_uses() {
+    let out = ok(&["knots"]);
+    assert!(out.contains("bowline"), "{out}");
+    assert!(out.contains("eye splice with thimble"), "{out}");
+    assert!(out.contains("people"), "{out}");
+}
+
+#[test]
+fn size_picks_a_stock_rope() {
+    let out = ok(&[
+        "size",
+        "--fibre",
+        "manila",
+        "--load",
+        "5 kN",
+        "--use",
+        "lifting",
+        "--end",
+        "eye splice",
+    ]);
+    assert!(out.contains("through an eye splice"), "{out}");
+    assert!(out.contains("chosen"), "{out}");
+    assert!(out.contains("too weak"), "{out}");
+    let out = ok(&["--imperial", "size", "--fibre", "hemp", "--load", "500 lbf"]);
+    assert!(
+        out.contains(" in circ hemp hawser carries 500 lbf for static"),
+        "{out}"
+    );
+    assert_eq!(run(&["size", "--fibre", "coir", "--load", "5 MN"]).0, 2);
+    assert_eq!(
+        run(&["size", "--fibre", "coir", "--load", "5000 kN", "--use", "people"]).0,
+        2
+    );
+}
+
+#[test]
+fn articles_follow_the_sound() {
+    use strandwright::cli::with_article;
+    assert_eq!(with_article("eye splice"), "an eye splice");
+    assert_eq!(with_article("bowline"), "a bowline");
+}

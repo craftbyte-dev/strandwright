@@ -20,6 +20,7 @@ pub mod measure;
 pub mod numeric;
 pub mod packing;
 pub mod rope;
+pub mod select;
 pub mod strength;
 pub mod table;
 pub mod units;
