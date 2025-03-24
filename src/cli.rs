@@ -99,6 +99,8 @@ enum Command {
     Strength(StrengthArgs),
     /// List the knots and splices with the strength they keep, and the factor for each use
     Knots,
+    /// How far a rope stretches under load, what it stores, and the force of a caught fall
+    Stretch(StretchArgs),
     /// The smallest stock rope that carries a working load
     Size {
         /// The fibre
@@ -120,6 +122,24 @@ enum Command {
         #[arg(long, default_value = "medium")]
         hardness: String,
     },
+}
+
+#[derive(clap::Args, Debug)]
+struct StretchArgs {
+    #[command(flatten)]
+    rope: RopeArgs,
+    /// The length of rope under load
+    #[arg(long, default_value = "10 m")]
+    length: String,
+    /// A load to stretch it to; a table from a tenth to the whole breaking force when not given
+    #[arg(long)]
+    load: Option<String>,
+    /// A mass that falls onto the rope, with --fall
+    #[arg(long, requires = "fall")]
+    drop: Option<String>,
+    /// How far the mass falls before the rope comes tight
+    #[arg(long)]
+    fall: Option<String>,
 }
 
 #[derive(clap::Args, Debug)]
@@ -1025,6 +1045,139 @@ fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Write) -> Resul
     Ok(0)
 }
 
+fn stretch_command(a: &StretchArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
+    use crate::elastic::{self, Curve};
+    let d = a.rope.design()?;
+    let r = &d.rope;
+    let g = &d.geometry;
+    let built = crate::strength::breaking_force(r)?.force;
+    let breaking = built.min(crate::strength::guide(
+        r.fibre,
+        r.construction.kind,
+        g.diameter,
+    )?);
+    let c = Curve::of(r.fibre, g, breaking)?;
+    let length = units::read_positive(Dimension::Length, &a.length)?;
+    let (f, l) = (Dimension::Force, Dimension::Length);
+    let rows = vec![
+        (
+            "rope",
+            format!(
+                "{} {} {}, {} long",
+                sys.size(g.diameter),
+                r.fibre.name,
+                r.construction.kind.name(),
+                sys.show(l, length)
+            ),
+        ),
+        (
+            "breaks at",
+            format!(
+                "{}, stretched {}",
+                sys.show(f, breaking),
+                percent(c.strain, 1)
+            ),
+        ),
+        (
+            "energy to break",
+            format!(
+                "{} a metre",
+                sys.show(Dimension::Energy, c.energy_to_break())
+            ),
+        ),
+        (
+            "first stretch kept",
+            percent(1.0 - elastic::recovery(r.fibre), 0),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    if let Some(load) = &a.load {
+        let load = units::read(Dimension::Force, load)?;
+        if load > breaking {
+            return Err(Error::range(format!(
+                "{} is more than the rope's breaking force of {}",
+                sys.show(f, load),
+                sys.show(f, breaking)
+            )));
+        }
+        let rows = vec![
+            (
+                "under",
+                format!(
+                    "{}, {} of breaking",
+                    sys.show(f, load),
+                    percent(load / breaking, 0)
+                ),
+            ),
+            (
+                "stretches",
+                format!(
+                    "{} ({})",
+                    sys.show(l, elastic::stretch(&c, length, load)?),
+                    percent(c.strain_at(load), 1)
+                ),
+            ),
+            (
+                "stays stretched",
+                sys.show(l, elastic::set(&c, r.fibre, length, load)?),
+            ),
+            (
+                "stores",
+                sys.show(Dimension::Energy, c.energy_to(load) * length),
+            ),
+        ];
+        write_out(
+            out, "
+",
+        )?;
+        write_out(out, &table::pairs(&rows))?;
+    } else {
+        let mut t = Table::new(&["load", "share", "strain", "stretch", "stiffness"]);
+        for i in 1..=10 {
+            let load = breaking * i as f64 / 10.0;
+            t.row(vec![
+                sys.show(f, load),
+                percent(i as f64 / 10.0, 0),
+                percent(c.strain_at(load), 1),
+                sys.show(l, c.strain_at(load) * length),
+                format!("{}/%", sys.show(f, c.stiffness_at(load) / 100.0)),
+            ]);
+        }
+        write_out(
+            out, "
+",
+        )?;
+        write_out(out, &t.render())?;
+    }
+    if let (Some(m), Some(h)) = (&a.drop, &a.fall) {
+        let mass = units::read_positive(Dimension::Mass, m)?;
+        let fall = units::read(Dimension::Length, h)?;
+        let text = match elastic::arrest(&c, length, mass, fall)? {
+            Some(peak) => format!(
+                "{} falling {} is caught at {}, {} of the breaking force",
+                sys.show(Dimension::Mass, mass),
+                sys.show(l, fall),
+                sys.show(f, peak),
+                percent(peak / breaking, 0)
+            ),
+            None => format!(
+                "{} falling {} breaks the rope: it cannot store the energy",
+                sys.show(Dimension::Mass, mass),
+                sys.show(l, fall)
+            ),
+        };
+        write_out(
+            out,
+            &format!(
+                "
+{text}
+"
+            ),
+        )?;
+    }
+    Ok(0)
+}
+
 /// A name with "a" or "an" before it, as English wants.
 pub fn with_article(name: &str) -> String {
     let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
@@ -1169,6 +1322,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Hooks(a) => hooks_command(&a, sys, out),
         Command::Strength(a) => strength_command(&a, sys, out),
         Command::Knots => knots_command(out),
+        Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Size {
             fibre,
             load,

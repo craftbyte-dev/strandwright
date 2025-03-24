@@ -651,3 +651,47 @@ fn articles_follow_the_sound() {
     assert_eq!(with_article("eye splice"), "an eye splice");
     assert_eq!(with_article("bowline"), "a bowline");
 }
+
+#[test]
+fn stretch_tables_the_curve() {
+    let out = ok(&["stretch", "--fibre", "nylon", "--size", "16 mm"]);
+    assert!(out.contains("breaks at:"), "{out}");
+    assert!(out.contains("energy to break:"), "{out}");
+    let rows = out
+        .lines()
+        .filter(|l| l.contains("%") && l.contains("/%"))
+        .count();
+    assert_eq!(rows, 10, "{out}");
+}
+
+#[test]
+fn stretch_under_one_load() {
+    let out = ok(&[
+        "stretch", "--fibre", "manila", "--size", "24 mm", "--length", "20 m", "--load", "5 kN",
+    ]);
+    assert!(out.contains("stretches:"), "{out}");
+    assert!(out.contains("stays stretched:"), "{out}");
+    assert!(out.contains("first stretch kept: 50%"), "{out}");
+    assert_eq!(
+        run(&["stretch", "--fibre", "manila", "--size", "24 mm", "--load", "500 kN"]).0,
+        2
+    );
+}
+
+#[test]
+fn stretch_catches_a_fall_or_breaks() {
+    let out = ok(&[
+        "stretch", "--fibre", "nylon", "--size", "12 mm", "--length", "20 m", "--drop", "80 kg",
+        "--fall", "2 m",
+    ]);
+    assert!(out.contains("is caught at"), "{out}");
+    let out = ok(&[
+        "stretch", "--fibre", "hmpe", "--size", "6 mm", "--length", "0.5 m", "--drop", "500 kg",
+        "--fall", "5 m",
+    ]);
+    assert!(out.contains("breaks the rope"), "{out}");
+    assert_eq!(
+        run(&["stretch", "--fibre", "nylon", "--size", "12 mm", "--drop", "80 kg"]).0,
+        2
+    );
+}
