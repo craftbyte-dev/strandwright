@@ -101,6 +101,8 @@ enum Command {
     Knots,
     /// How far a rope stretches under load, what it stores, and the force of a caught fall
     Stretch(StretchArgs),
+    /// The tucks and rope a splice takes, and the length to cut for a finished rope
+    Splice(SpliceArgs),
     /// The smallest stock rope that carries a working load
     Size {
         /// The fibre
@@ -122,6 +124,24 @@ enum Command {
         #[arg(long, default_value = "medium")]
         hardness: String,
     },
+}
+
+#[derive(clap::Args, Debug)]
+struct SpliceArgs {
+    #[command(flatten)]
+    rope: RopeArgs,
+    /// The splice at each end, as "eye" or "eye,back": eye, short, long or back
+    #[arg(long, default_value = "eye")]
+    ends: String,
+    /// The inside length of an eye
+    #[arg(long, conflicts_with = "thimble")]
+    eye: Option<String>,
+    /// The thimble or pin an eye goes round, by its diameter
+    #[arg(long)]
+    thimble: Option<String>,
+    /// The finished length wanted, to give the length to cut
+    #[arg(long)]
+    finished: Option<String>,
 }
 
 #[derive(clap::Args, Debug)]
@@ -1178,6 +1198,86 @@ fn stretch_command(a: &StretchArgs, sys: System, out: &mut dyn Write) -> Result<
     Ok(0)
 }
 
+fn splice_command(a: &SpliceArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
+    use crate::splice::{self, Kind as SpliceKind};
+    let d = a.rope.design()?;
+    let g = &d.geometry;
+    let f = d.rope.fibre;
+    let l = Dimension::Length;
+    let eye = match (&a.eye, &a.thimble) {
+        (Some(e), _) => Some(units::read_positive(l, e)?),
+        (None, Some(t)) => Some(splice::eye_for_pin(
+            units::read_positive(l, t)?,
+            g.diameter,
+        )?),
+        (None, None) => None,
+    };
+    let kinds: Vec<SpliceKind> = a
+        .ends
+        .split(',')
+        .map(SpliceKind::parse)
+        .collect::<Result<_>>()?;
+    if kinds.is_empty() || kinds.len() > 2 {
+        return Err(Error::spec("a rope has one or two ends to splice"));
+    }
+    let lay = g.cable.map_or(g.lay_length, |c| c.lay);
+    let mut made = Vec::new();
+    for k in &kinds {
+        let wanted = if *k == SpliceKind::Eye {
+            Some(eye.ok_or_else(|| Error::spec("an eye splice needs --eye or --thimble"))?)
+        } else {
+            None
+        };
+        made.push(splice::splice(*k, f, g.diameter, lay, wanted)?);
+    }
+    write_out(
+        out,
+        &format!(
+            "{} {} {}, {} full tucks
+
+",
+            sys.size(g.diameter),
+            f.name,
+            d.rope.construction.kind.name(),
+            splice::tucks(f)
+        ),
+    )?;
+    let mut t = Table::new(&["splice", "unlay", "along the rope", "uses", "keeps"]);
+    for s in &made {
+        let keeps =
+            crate::knots::named(s.kind.name()).map_or("".to_string(), |k| percent(k.efficiency, 0));
+        let name = match s.eye {
+            Some(e) => format!("{} of {}", s.kind.name(), sys.show(l, e)),
+            None => s.kind.name().to_string(),
+        };
+        t.row(vec![
+            name,
+            sys.show(l, s.unlay),
+            sys.show(l, s.length),
+            sys.show(l, s.consumed),
+            keeps,
+        ]);
+    }
+    write_out(out, &t.render())?;
+    if let Some(fin) = &a.finished {
+        let finished = units::read_positive(l, fin)?;
+        let refs: Vec<&splice::Splice> = made.iter().collect();
+        let cut = splice::cut_length(finished, &refs)?;
+        write_out(
+            out,
+            &format!(
+                "
+cut {} for {} finished, {} with the splices
+",
+                sys.show(l, cut),
+                sys.show(l, finished),
+                sys.show(Dimension::Mass, cut * g.mass)
+            ),
+        )?;
+    }
+    Ok(0)
+}
+
 /// A name with "a" or "an" before it, as English wants.
 pub fn with_article(name: &str) -> String {
     let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
@@ -1323,6 +1423,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Strength(a) => strength_command(&a, sys, out),
         Command::Knots => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
+        Command::Splice(a) => splice_command(&a, sys, out),
         Command::Size {
             fibre,
             load,

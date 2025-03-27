@@ -695,3 +695,55 @@ fn stretch_catches_a_fall_or_breaks() {
         2
     );
 }
+
+#[test]
+fn splice_an_eye_and_cut_the_rope() {
+    let out = ok(&[
+        "splice",
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+        "--ends",
+        "eye,back",
+        "--eye",
+        "300 mm",
+        "--finished",
+        "10 m",
+    ]);
+    assert!(out.contains("3 full tucks"), "{out}");
+    assert!(out.contains("eye splice of"), "{out}");
+    assert!(out.contains("back splice"), "{out}");
+    assert!(out.contains("90%"), "{out}");
+    assert!(out.contains("cut "), "{out}");
+}
+
+#[test]
+fn splice_round_a_thimble_in_nylon() {
+    let out = ok(&[
+        "splice",
+        "--fibre",
+        "nylon",
+        "--size",
+        "16 mm",
+        "--thimble",
+        "40 mm",
+    ]);
+    assert!(out.contains("5 full tucks"), "{out}");
+}
+
+#[test]
+fn splice_refuses_what_it_cannot_do() {
+    let base = ["splice", "--fibre", "manila", "--size", "24 mm"];
+    let with = |extra: &[&str]| {
+        let mut v: Vec<&str> = base.to_vec();
+        v.extend_from_slice(extra);
+        run(&v)
+    };
+    let (code, out) = with(&[]);
+    assert_eq!(code, 2);
+    assert!(out.contains("--eye or --thimble"), "{out}");
+    assert_eq!(with(&["--ends", "weave"]).0, 2);
+    assert_eq!(with(&["--ends", "long,long,long"]).0, 2);
+    assert_eq!(with(&["--ends", "long,short"]).0, 0);
+}
