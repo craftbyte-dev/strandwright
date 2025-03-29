@@ -27,6 +27,7 @@ pub mod strength;
 pub mod table;
 pub mod units;
 pub mod walk;
+pub mod winding;
 pub mod yarn;
 
 pub use error::{Error, Result};
