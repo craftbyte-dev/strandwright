@@ -103,6 +103,37 @@ enum Command {
     Stretch(StretchArgs),
     /// The tucks and rope a splice takes, and the length to cut for a finished rope
     Splice(SpliceArgs),
+    /// The coil a length of rope makes, and what it weighs
+    Coil {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The length to coil
+        #[arg(long, default_value = "120 fathom")]
+        length: String,
+        /// The former it is wound round
+        #[arg(long, default_value = "400 mm")]
+        former: String,
+        /// How high the coil is wound
+        #[arg(long, default_value = "500 mm")]
+        height: String,
+    },
+    /// What a reel holds of a rope, layer by layer, and how a length lies on it
+    Reel {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The flanges' diameter
+        #[arg(long)]
+        flange: String,
+        /// The barrel's diameter
+        #[arg(long)]
+        barrel: String,
+        /// The width between the flanges
+        #[arg(long)]
+        width: String,
+        /// A length to wind on, to see whether it fits
+        #[arg(long)]
+        length: Option<String>,
+    },
     /// The smallest stock rope that carries a working load
     Size {
         /// The fibre
@@ -1278,6 +1309,127 @@ cut {} for {} finished, {} with the splices
     Ok(0)
 }
 
+fn coil_command(
+    a: &RopeArgs,
+    length: &str,
+    former: &str,
+    height: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let g = &d.geometry;
+    let l = Dimension::Length;
+    let length = units::read_positive(l, length)?;
+    let c = crate::winding::coil(
+        length,
+        g.diameter,
+        units::read_positive(l, former)?,
+        units::read_positive(l, height)?,
+    )?;
+    let rows = vec![
+        (
+            "rope",
+            format!(
+                "{} {} {}",
+                sys.size(g.diameter),
+                d.rope.fibre.name,
+                d.rope.construction.kind.name()
+            ),
+        ),
+        (
+            "coil",
+            format!(
+                "{} long, {} high round a {} former",
+                sys.show(l, c.length),
+                sys.show(l, c.height),
+                sys.show(l, c.inside)
+            ),
+        ),
+        (
+            "outside",
+            format!("{} mm across", units::fixed(c.outside * 1e3, 0)),
+        ),
+        ("weighs", sys.show(Dimension::Mass, g.mass * length)),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn reel_command(
+    a: &RopeArgs,
+    flange: &str,
+    barrel: &str,
+    width: &str,
+    length: Option<&str>,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let g = &d.geometry;
+    let l = Dimension::Length;
+    let reel = crate::winding::Reel::new(
+        units::read_positive(l, flange)?,
+        units::read_positive(l, barrel)?,
+        units::read_positive(l, width)?,
+    )?;
+    let layers = reel.layers(g.diameter)?;
+    if layers.is_empty() {
+        return Err(Error::range(
+            "not one layer of this rope fits below the flange rim",
+        ));
+    }
+    let mut t = Table::new(&["layer", "diameter", "turns", "length", "total"]);
+    let mut total = 0.0;
+    for (i, layer) in layers.iter().enumerate() {
+        total += layer.length;
+        t.row(vec![
+            (i + 1).to_string(),
+            format!("{} mm", units::fixed(layer.pitch * 1e3, 0)),
+            layer.turns.to_string(),
+            sys.show(l, layer.length),
+            sys.show(l, total),
+        ]);
+    }
+    write_out(
+        out,
+        &format!(
+            "{} {} on a reel {} mm across
+
+",
+            sys.size(g.diameter),
+            d.rope.fibre.name,
+            units::fixed(reel.flange * 1e3, 0)
+        ),
+    )?;
+    write_out(out, &t.render())?;
+    write_out(
+        out,
+        &format!(
+            "
+holds {}, {} of rope
+",
+            sys.show(l, total),
+            sys.show(Dimension::Mass, total * g.mass)
+        ),
+    )?;
+    if let Some(len) = length {
+        let len = units::read_positive(l, len)?;
+        let (n, outside) = reel.wind(g.diameter, len)?;
+        write_out(
+            out,
+            &format!(
+                "{} takes {n} layers, {} mm across the rope
+",
+                sys.show(l, len),
+                units::fixed(outside * 1e3, 0)
+            ),
+        )?;
+    }
+    Ok(0)
+}
+
 /// A name with "a" or "an" before it, as English wants.
 pub fn with_article(name: &str) -> String {
     let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
@@ -1424,6 +1576,19 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Knots => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Splice(a) => splice_command(&a, sys, out),
+        Command::Coil {
+            rope,
+            length,
+            former,
+            height,
+        } => coil_command(&rope, &length, &former, &height, sys, out),
+        Command::Reel {
+            rope,
+            flange,
+            barrel,
+            width,
+            length,
+        } => reel_command(&rope, &flange, &barrel, &width, length.as_deref(), sys, out),
         Command::Size {
             fibre,
             load,

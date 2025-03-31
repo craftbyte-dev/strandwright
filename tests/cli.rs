@@ -747,3 +747,68 @@ fn splice_refuses_what_it_cannot_do() {
     assert_eq!(with(&["--ends", "long,long,long"]).0, 2);
     assert_eq!(with(&["--ends", "long,short"]).0, 0);
 }
+
+#[test]
+fn coil_a_standard_length() {
+    let out = ok(&["coil", "--fibre", "manila", "--size", "24 mm"]);
+    assert!(out.contains("120.0 m") || out.contains("219.46 m"), "{out}");
+    let across = common::number_after(&out, "outside");
+    assert!(across > 400.0 && across < 1200.0, "{out}");
+    assert!(out.contains("weighs:"), "{out}");
+    assert_eq!(
+        run(&["coil", "--fibre", "manila", "--size", "24 mm", "--height", "10 mm"]).0,
+        2
+    );
+}
+
+#[test]
+fn reel_layers_and_a_length() {
+    let out = ok(&[
+        "reel",
+        "--fibre",
+        "polyester",
+        "--size",
+        "16 mm",
+        "--flange",
+        "1 m",
+        "--barrel",
+        "400 mm",
+        "--width",
+        "600 mm",
+        "--length",
+        "500 m",
+    ]);
+    assert!(out.contains("holds "), "{out}");
+    assert!(out.contains("500.00 m takes"), "{out}");
+    let (code, out) = run(&[
+        "reel",
+        "--fibre",
+        "polyester",
+        "--size",
+        "16 mm",
+        "--flange",
+        "1 m",
+        "--barrel",
+        "400 mm",
+        "--width",
+        "600 mm",
+        "--length",
+        "50 km",
+    ]);
+    assert_eq!(code, 2);
+    assert!(out.contains("will not go on the reel"), "{out}");
+    let (code, _) = run(&[
+        "reel",
+        "--fibre",
+        "polyester",
+        "--size",
+        "16 mm",
+        "--flange",
+        "420 mm",
+        "--barrel",
+        "400 mm",
+        "--width",
+        "600 mm",
+    ]);
+    assert_eq!(code, 2);
+}
