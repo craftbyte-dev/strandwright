@@ -812,3 +812,22 @@ fn reel_layers_and_a_length() {
     ]);
     assert_eq!(code, 2);
 }
+
+#[test]
+fn tar_the_yarn_for_a_coil() {
+    let out = ok(&[
+        "tar", "--fibre", "hemp", "--size", "24 mm", "--length", "220 m", "--level", "full",
+    ]);
+    assert!(out.contains("full, 18% of the yarn's weight"), "{out}");
+    assert!(out.contains("strength kept: 80%"), "{out}");
+    assert!(out.contains("in the kettle:"), "{out}");
+    let (code, out) = run(&[
+        "tar", "--fibre", "nylon", "--size", "24 mm", "--length", "220 m",
+    ]);
+    assert_eq!(code, 2);
+    assert!(out.contains("tar is for natural fibre"), "{out}");
+    assert_eq!(
+        run(&["tar", "--fibre", "hemp", "--size", "24 mm", "--length", "220 m", "--ends", "0"]).0,
+        2
+    );
+}

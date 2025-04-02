@@ -25,6 +25,7 @@ pub mod select;
 pub mod splice;
 pub mod strength;
 pub mod table;
+pub mod tar;
 pub mod units;
 pub mod walk;
 pub mod winding;

@@ -134,6 +134,23 @@ enum Command {
         #[arg(long)]
         length: Option<String>,
     },
+    /// The tar a length of rope's yarn takes, the kettle time and what it costs in strength
+    Tar {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The finished rope to tar the yarn for
+        #[arg(long)]
+        length: String,
+        /// light, half or full
+        #[arg(long, default_value = "half")]
+        level: String,
+        /// How fast the yarn draws through the kettle
+        #[arg(long, default_value = "20 m/min")]
+        draw: String,
+        /// Ends drawn through together
+        #[arg(long, default_value_t = 6)]
+        ends: usize,
+    },
     /// The smallest stock rope that carries a working load
     Size {
         /// The fibre
@@ -1430,6 +1447,77 @@ holds {}, {} of rope
     Ok(0)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn tar_command(
+    a: &RopeArgs,
+    length: &str,
+    level: &str,
+    draw: &str,
+    ends: usize,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::tar::{self, Level};
+    let d = a.design()?;
+    tar::check_fibre(d.rope.fibre)?;
+    let level = Level::parse(level)?;
+    let length = units::read_positive(Dimension::Length, length)?;
+    let b = crate::walk::bill(&d.rope, length, units::FATHOM)?;
+    let taken = tar::tar_for(b.yarn_mass, level)?;
+    let speed = units::read_positive(Dimension::Speed, draw)? * 60.0;
+    let minutes = tar::kettle_minutes(b.yarn_length, speed, ends)?;
+    let m = Dimension::Mass;
+    let g = &d.geometry;
+    let rows = vec![
+        (
+            "rope",
+            format!(
+                "{} of {} {} {}",
+                sys.show(Dimension::Length, length),
+                sys.size(g.diameter),
+                d.rope.fibre.name,
+                d.rope.construction.kind.name()
+            ),
+        ),
+        (
+            "yarn",
+            format!(
+                "{} m, {}",
+                units::fixed(b.yarn_length, 0),
+                sys.show(m, b.yarn_mass)
+            ),
+        ),
+        (
+            "tarring",
+            format!(
+                "{}, {} of the yarn's weight",
+                level.name(),
+                percent(level.take_up(), 0)
+            ),
+        ),
+        ("tar taken up", sys.show(m, taken)),
+        ("kettle charge", sys.show(m, tar::kettle_charge(taken))),
+        (
+            "in the kettle",
+            format!(
+                "{} h at {} with {ends} ends",
+                units::fixed(minutes / 60.0, 1),
+                sys.show(Dimension::Speed, speed / 60.0)
+            ),
+        ),
+        (
+            "tarred rope",
+            format!(
+                "{} a 100 m",
+                sys.show(m, tar::tarred_mass(g.mass, level) * 100.0)
+            ),
+        ),
+        ("strength kept", percent(level.strength_kept(), 0)),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
+
 /// A name with "a" or "an" before it, as English wants.
 pub fn with_article(name: &str) -> String {
     let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
@@ -1576,6 +1664,13 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Knots => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Splice(a) => splice_command(&a, sys, out),
+        Command::Tar {
+            rope,
+            length,
+            level,
+            draw,
+            ends,
+        } => tar_command(&rope, &length, &level, &draw, ends, sys, out),
         Command::Coil {
             rope,
             length,
