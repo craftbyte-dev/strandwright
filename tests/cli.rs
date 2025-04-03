@@ -831,3 +831,46 @@ fn tar_the_yarn_for_a_coil() {
         2
     );
 }
+
+#[test]
+fn braid_beside_a_laid_rope() {
+    let out = ok(&[
+        "braid",
+        "--fibre",
+        "polyester",
+        "--size",
+        "24 mm",
+        "--strands",
+        "8",
+    ]);
+    assert!(out.contains("eight strand plait"), "{out}");
+    assert!(out.contains("picks:"), "{out}");
+    assert!(out.contains("laid hawser:"), "{out}");
+    assert!(out.contains("no torque"), "{out}");
+    assert_eq!(
+        run(&[
+            "braid",
+            "--fibre",
+            "polyester",
+            "--size",
+            "24 mm",
+            "--strands",
+            "5"
+        ])
+        .0,
+        2
+    );
+    assert_eq!(
+        run(&[
+            "braid",
+            "--fibre",
+            "polyester",
+            "--size",
+            "24 mm",
+            "--angle",
+            "70"
+        ])
+        .0,
+        2
+    );
+}

@@ -151,6 +151,21 @@ enum Command {
         #[arg(long, default_value_t = 6)]
         ends: usize,
     },
+    /// A braided or plaited rope's lay, picks, weight and strength, beside a laid rope's
+    Braid {
+        /// The fibre
+        #[arg(long)]
+        fibre: String,
+        /// The size
+        #[arg(long)]
+        size: String,
+        /// 8, 12 or 16 strands
+        #[arg(long, default_value_t = 12)]
+        strands: usize,
+        /// The braid angle, degrees
+        #[arg(long, default_value = "20")]
+        angle: String,
+    },
     /// The smallest stock rope that carries a working load
     Size {
         /// The fibre
@@ -1518,6 +1533,76 @@ fn tar_command(
     Ok(0)
 }
 
+fn braid_command(
+    fibre_name: &str,
+    size: &str,
+    strands: usize,
+    angle: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::braid::{self, Braid};
+    let f = fibre::named(fibre_name)?;
+    let d = units::size(size)?;
+    let b = Braid::new(f, strands, d, units::degrees(angle)?)?;
+    let yarn_tenacity = f.tenacity * crate::yarn::bundle_efficiency(f);
+    let breaking = b.breaking_force(yarn_tenacity) * crate::strength::realisation(d);
+    let laid = crate::design::design(&Spec::new(Kind::Hawser, f, d)?)?;
+    let laid_strength = crate::strength::breaking_force(&laid.rope)?.force;
+    let fd = Dimension::Force;
+    let rows = vec![
+        (
+            "braid",
+            format!("{} {} {}", sys.size(d), f.name, braid::pattern(strands)?),
+        ),
+        (
+            "angle",
+            format!(
+                "{}, a turn in {} mm",
+                degrees_text(b.angle),
+                units::fixed(b.lay() * 1e3, 0)
+            ),
+        ),
+        (
+            "picks",
+            format!("{} a metre", units::fixed(b.picks_per_metre(), 1)),
+        ),
+        (
+            "strands",
+            format!(
+                "{} each",
+                sys.show(Dimension::LinearDensity, b.strand_tex())
+            ),
+        ),
+        (
+            "weight",
+            format!("{} a 100 m", sys.show(Dimension::Mass, b.mass() * 100.0)),
+        ),
+        (
+            "breaks at",
+            format!(
+                "{}, {} of its strands",
+                sys.show(fd, breaking),
+                percent(b.efficiency(), 0)
+            ),
+        ),
+        (
+            "laid hawser",
+            format!(
+                "{} and {} a 100 m",
+                sys.show(fd, laid_strength),
+                sys.show(Dimension::Mass, laid.geometry.mass * 100.0)
+            ),
+        ),
+        (
+            "under load",
+            "no torque: half the strands turn each way".to_string(),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
+
 /// A name with "a" or "an" before it, as English wants.
 pub fn with_article(name: &str) -> String {
     let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
@@ -1664,6 +1749,12 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Knots => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Splice(a) => splice_command(&a, sys, out),
+        Command::Braid {
+            fibre,
+            size,
+            strands,
+            angle,
+        } => braid_command(&fibre, &size, strands, &angle, sys, out),
         Command::Tar {
             rope,
             length,
