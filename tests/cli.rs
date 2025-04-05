@@ -874,3 +874,33 @@ fn braid_beside_a_laid_rope() {
         2
     );
 }
+
+#[test]
+fn compare_every_fibre_at_a_size() {
+    let out = ok(&["compare", "--size", "24 mm"]);
+    assert_eq!(
+        out.lines().filter(|l| l.starts_with("manila ")).count(),
+        1,
+        "{out}"
+    );
+    assert!(out.lines().any(|l| l.starts_with("hmpe")), "{out}");
+    assert!(out.contains("working loads for static (factor 5)"), "{out}");
+}
+
+#[test]
+fn compare_the_size_each_fibre_needs() {
+    let out = ok(&["compare", "--load", "10 kN", "--use", "lifting"]);
+    let row = |name: &str| {
+        out.lines()
+            .find(|l| l.starts_with(name))
+            .unwrap()
+            .to_string()
+    };
+    assert!(row("hmpe").contains(" mm"), "{out}");
+    assert!(
+        row("coir").contains("none in stock") || row("coir").contains(" mm"),
+        "{out}"
+    );
+    assert_eq!(run(&["compare"]).0, 2);
+    assert_eq!(run(&["compare", "--size", "24 mm", "--kind", "braid"]).0, 2);
+}

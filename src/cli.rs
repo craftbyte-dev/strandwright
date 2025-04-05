@@ -166,6 +166,21 @@ enum Command {
         #[arg(long, default_value = "20")]
         angle: String,
     },
+    /// Every fibre side by side: at one size, or the size each needs for a working load
+    Compare {
+        /// The size to compare at
+        #[arg(long, conflicts_with = "load")]
+        size: Option<String>,
+        /// A working load, to compare the size each fibre needs
+        #[arg(long)]
+        load: Option<String>,
+        /// What the rope is for
+        #[arg(long = "use", default_value = "static")]
+        use_: String,
+        /// hawser, shroud or cable
+        #[arg(long, default_value = "hawser")]
+        kind: String,
+    },
     /// The smallest stock rope that carries a working load
     Size {
         /// The fibre
@@ -1603,6 +1618,111 @@ fn braid_command(
     Ok(0)
 }
 
+fn compare_command(
+    size: Option<&str>,
+    load: Option<&str>,
+    use_: &str,
+    kind: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::select::{self, Job};
+    let kind = Kind::parse(kind)?;
+    let use_ = crate::knots::use_named(use_)?;
+    let f = Dimension::Force;
+    let m = Dimension::Mass;
+    match (size, load) {
+        (Some(size), _) => {
+            let d = units::size(size)?;
+            let mut t = Table::new(&[
+                "fibre",
+                "breaks at",
+                "working load",
+                "a 100 m",
+                "stretch",
+                "floats",
+            ]);
+            for fib in fibre::all() {
+                let job = Job {
+                    fibre: fib,
+                    kind,
+                    hardness: Hardness::Medium,
+                    load: 1.0,
+                    end: None,
+                    use_,
+                };
+                let c = select::candidate(&job, d)?;
+                let des = crate::design::design(&Spec::new(kind, fib, d)?)?;
+                let strain = crate::elastic::strain_at_break(fib, &des.geometry);
+                t.row(vec![
+                    fib.name.to_string(),
+                    sys.show(f, c.breaking),
+                    sys.show(f, c.working),
+                    sys.show(m, c.mass * 100.0),
+                    percent(strain, 0),
+                    yes_no(fib.floats),
+                ]);
+            }
+            write_out(
+                out,
+                &format!(
+                    "{} {} ropes, working loads for {} (factor {})
+
+",
+                    sys.size(d),
+                    kind.name(),
+                    use_.name,
+                    units::fixed(use_.factor, 0)
+                ),
+            )?;
+            write_out(out, &t.render())?;
+        }
+        (None, Some(load)) => {
+            let load = units::read_positive(f, load)?;
+            let mut t = Table::new(&["fibre", "size", "breaks at", "a 100 m"]);
+            for fib in fibre::all() {
+                let job = Job {
+                    fibre: fib,
+                    kind,
+                    hardness: Hardness::Medium,
+                    load,
+                    end: None,
+                    use_,
+                };
+                match select::choose(&job, sys) {
+                    Ok((c, _)) => t.row(vec![
+                        fib.name.to_string(),
+                        sys.size(c.diameter),
+                        sys.show(f, c.breaking),
+                        sys.show(m, c.mass * 100.0),
+                    ]),
+                    Err(_) => t.row(vec![
+                        fib.name.to_string(),
+                        "none in stock".to_string(),
+                        String::new(),
+                        String::new(),
+                    ]),
+                }
+            }
+            write_out(
+                out,
+                &format!(
+                    "{} {} for {} (factor {})
+
+",
+                    sys.show(f, load),
+                    kind.name(),
+                    use_.name,
+                    units::fixed(use_.factor, 0)
+                ),
+            )?;
+            write_out(out, &t.render())?;
+        }
+        (None, None) => return Err(Error::spec("give a --size to compare at, or a --load")),
+    }
+    Ok(0)
+}
+
 /// A name with "a" or "an" before it, as English wants.
 pub fn with_article(name: &str) -> String {
     let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
@@ -1749,6 +1869,12 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Knots => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Splice(a) => splice_command(&a, sys, out),
+        Command::Compare {
+            size,
+            load,
+            use_,
+            kind,
+        } => compare_command(size.as_deref(), load.as_deref(), &use_, &kind, sys, out),
         Command::Braid {
             fibre,
             size,
