@@ -25,6 +25,7 @@ pub mod rope;
 pub mod select;
 pub mod splice;
 pub mod strength;
+pub mod svg;
 pub mod table;
 pub mod tar;
 pub mod units;

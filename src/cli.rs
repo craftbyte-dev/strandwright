@@ -238,6 +238,9 @@ struct StretchArgs {
     /// How far the mass falls before the rope comes tight
     #[arg(long)]
     fall: Option<String>,
+    /// Draw the load against extension curve to this SVG file
+    #[arg(long)]
+    svg: Option<std::path::PathBuf>,
 }
 
 #[derive(clap::Args, Debug)]
@@ -1246,6 +1249,36 @@ fn stretch_command(a: &StretchArgs, sys: System, out: &mut dyn Write) -> Result<
 ",
         )?;
         write_out(out, &t.render())?;
+    }
+    if let Some(path) = &a.svg {
+        let (unit, _) = sys.unit(f);
+        let mut chart = crate::svg::Chart::new(
+            &format!(
+                "{} {} {}",
+                sys.size(g.diameter),
+                r.fibre.name,
+                r.construction.kind.name()
+            ),
+            "strain, per cent",
+            unit,
+        );
+        let pts: Vec<(f64, f64)> = (0..=40)
+            .map(|i| {
+                let load = breaking * i as f64 / 40.0;
+                (c.strain_at(load) * 100.0, sys.value(f, load))
+            })
+            .collect();
+        chart.add("new rope", pts);
+        crate::svg::save(path, &chart.render())?;
+        write_out(
+            out,
+            &format!(
+                "
+drawn to {}
+",
+                path.display()
+            ),
+        )?;
     }
     if let (Some(m), Some(h)) = (&a.drop, &a.fall) {
         let mass = units::read_positive(Dimension::Mass, m)?;
