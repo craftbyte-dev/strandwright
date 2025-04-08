@@ -97,3 +97,99 @@ fn stretch_draws_its_curve() {
     assert_eq!(code, 2);
     assert!(out.contains("x.svg"), "{out}");
 }
+
+fn temp(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("strandwright-svg-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join(name)
+}
+
+#[test]
+fn a_hawser_section_shows_three_strands_of_yarns() {
+    let path = temp("hawser.svg");
+    common::ok(&[
+        "draw",
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+        "--svg",
+        path.to_str().unwrap(),
+    ]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    let yarns: usize = s.matches("#e3cf9f").count();
+    let strands: usize = s.matches("#f4ead2").count();
+    assert_eq!(strands, 3, "{s}");
+    assert_eq!(yarns % 3, 0);
+    assert!(yarns >= 60, "{yarns}");
+    assert!(s.contains("cut square"));
+}
+
+#[test]
+fn a_shroud_has_a_heart_and_a_cable_nine_strands() {
+    let path = temp("shroud.svg");
+    common::ok(&[
+        "draw",
+        "--fibre",
+        "hemp",
+        "--size",
+        "30 mm",
+        "--kind",
+        "shroud",
+        "--svg",
+        path.to_str().unwrap(),
+    ]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(s.matches("#d9c7a3").count(), 1);
+    assert_eq!(s.matches("#f4ead2").count(), 4);
+    let path = temp("cable.svg");
+    common::ok(&[
+        "draw",
+        "--fibre",
+        "manila",
+        "--size",
+        "60 mm",
+        "--kind",
+        "cable",
+        "--svg",
+        path.to_str().unwrap(),
+    ]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(s.matches("#f4ead2").count(), 9);
+}
+
+#[test]
+fn the_plate_has_a_hole_for_every_yarn() {
+    let path = temp("plate.svg");
+    common::ok(&[
+        "draw",
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+        "--yarns",
+        "19",
+        "--view",
+        "plate",
+        "--svg",
+        path.to_str().unwrap(),
+    ]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(s.matches(r##"fill="#333333""##).count(), 19, "{s}");
+    assert!(s.contains("19 yarns a strand"));
+    assert_eq!(
+        common::run(&[
+            "draw",
+            "--fibre",
+            "manila",
+            "--size",
+            "24 mm",
+            "--view",
+            "top",
+            "--svg",
+            path.to_str().unwrap()
+        ])
+        .0,
+        2
+    );
+}

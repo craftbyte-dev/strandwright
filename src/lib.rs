@@ -11,6 +11,7 @@ pub mod cli;
 pub mod construction;
 pub mod count;
 pub mod design;
+pub mod drawings;
 pub mod elastic;
 pub mod error;
 pub mod fibre;

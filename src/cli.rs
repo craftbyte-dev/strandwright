@@ -181,6 +181,17 @@ enum Command {
         #[arg(long, default_value = "hawser")]
         kind: String,
     },
+    /// Draw a rope: its cross section or its register plate, to an SVG file
+    Draw {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// section or plate
+        #[arg(long, default_value = "section")]
+        view: String,
+        /// The SVG file to write
+        #[arg(long)]
+        svg: std::path::PathBuf,
+    },
     /// The smallest stock rope that carries a working load
     Size {
         /// The fibre
@@ -1756,6 +1767,41 @@ fn compare_command(
     Ok(0)
 }
 
+fn draw_command(
+    a: &RopeArgs,
+    view: &str,
+    path: &std::path::Path,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let r = &d.rope;
+    let title = format!(
+        "{} {} {}",
+        sys.size(d.geometry.diameter),
+        r.fibre.name,
+        r.construction.kind.name()
+    );
+    let svg = match view.trim().to_ascii_lowercase().as_str() {
+        "section" => crate::drawings::section(r, &format!("{title}, cut square"))?,
+        "plate" => {
+            crate::drawings::plate(r, &format!("register plate, {} yarns a strand", r.yarns))?
+        }
+        other => {
+            return Err(Error::Parse {
+                what: "a view (section or plate)",
+                text: other.to_string(),
+            })
+        }
+    };
+    crate::svg::save(path, &svg)?;
+    write_out(
+        out,
+        &format!("{title}: {view} drawn to {}\n", path.display()),
+    )?;
+    Ok(0)
+}
+
 /// A name with "a" or "an" before it, as English wants.
 pub fn with_article(name: &str) -> String {
     let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
@@ -1902,6 +1948,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Knots => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Splice(a) => splice_command(&a, sys, out),
+        Command::Draw { rope, view, svg } => draw_command(&rope, &view, &svg, sys, out),
         Command::Compare {
             size,
             load,
