@@ -193,3 +193,44 @@ fn the_plate_has_a_hole_for_every_yarn() {
         2
     );
 }
+
+#[test]
+fn a_side_view_paints_every_strand_and_a_ruler() {
+    let path = temp("side.svg");
+    common::ok(&[
+        "draw",
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+        "--view",
+        "side",
+        "--lays",
+        "2",
+        "--svg",
+        path.to_str().unwrap(),
+    ]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(s.matches("<path").count(), 3 * 240);
+    assert!(s.contains("one lay"));
+    assert!(s.contains("yarn Z, strand S, rope Z"));
+}
+
+#[test]
+fn left_and_right_lay_slope_opposite_ways() {
+    use strandwright::construction::{Construction, Kind};
+    use strandwright::rope::{Angles, Rope};
+    use strandwright::yarn::Hand;
+    let mut r = Rope::new(
+        Construction::usual(Kind::Hawser),
+        strandwright::fibre::named("hemp").unwrap(),
+        3000.0,
+        20,
+        Angles::degrees(13.0, 30.0, 32.0, 28.0),
+    )
+    .unwrap();
+    let right = strandwright::drawings::side(&r, 1.0, "r").unwrap();
+    r.construction.lay = Hand::S;
+    let left = strandwright::drawings::side(&r, 1.0, "r").unwrap();
+    assert_ne!(right, left);
+}

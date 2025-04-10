@@ -185,9 +185,12 @@ enum Command {
     Draw {
         #[command(flatten)]
         rope: RopeArgs,
-        /// section or plate
+        /// section, side or plate
         #[arg(long, default_value = "section")]
         view: String,
+        /// Lays to show in a side view
+        #[arg(long, default_value_t = 3.0)]
+        lays: f64,
         /// The SVG file to write
         #[arg(long)]
         svg: std::path::PathBuf,
@@ -1770,6 +1773,7 @@ fn compare_command(
 fn draw_command(
     a: &RopeArgs,
     view: &str,
+    lays: f64,
     path: &std::path::Path,
     sys: System,
     out: &mut dyn Write,
@@ -1787,9 +1791,12 @@ fn draw_command(
         "plate" => {
             crate::drawings::plate(r, &format!("register plate, {} yarns a strand", r.yarns))?
         }
+        "side" => {
+            crate::drawings::side(r, lays, &format!("{title}, {}", r.construction.describe()))?
+        }
         other => {
             return Err(Error::Parse {
-                what: "a view (section or plate)",
+                what: "a view (section, side or plate)",
                 text: other.to_string(),
             })
         }
@@ -1948,7 +1955,12 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Knots => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Splice(a) => splice_command(&a, sys, out),
-        Command::Draw { rope, view, svg } => draw_command(&rope, &view, &svg, sys, out),
+        Command::Draw {
+            rope,
+            view,
+            lays,
+            svg,
+        } => draw_command(&rope, &view, lays, &svg, sys, out),
         Command::Compare {
             size,
             load,

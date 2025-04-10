@@ -13,6 +13,9 @@ use crate::svg::{Drawing, COLOURS};
 
 const SHEET: f64 = 480.0;
 
+/// A piece of a strand in a side view: its depth towards the eye, its strand and its corners.
+type Piece = (f64, usize, [(f64, f64); 4]);
+
 /// Yarn centres inside a strand of a radius, the plate's rings spread to fill it.
 fn yarn_centres(yarns: usize, strand_radius: f64) -> Result<Vec<(f64, f64)>> {
     let rings = packing::rings_for(yarns);
@@ -110,5 +113,63 @@ pub fn plate(rope: &Rope, title: &str) -> Result<String> {
             "none",
         );
     }
+    Ok(d.finish())
+}
+
+/// The rope seen from the side over a number of lays, as an SVG document. Each strand is a
+/// band following its helix; the parts nearer the eye are painted last, so the rope shows the
+/// slope of its lay as a ropemaker sees it.
+pub fn side(rope: &Rope, lays: f64, title: &str) -> Result<String> {
+    let g = rope.geometry()?;
+    let strands = rope.construction.kind.strands();
+    let width = 720.0;
+    let length = lays.clamp(0.5, 8.0) * g.lay_length;
+    let scale = (width - 60.0) / length;
+    let height = (g.diameter * scale * 1.6 + 80.0).min(600.0);
+    let scale = scale.min((height - 80.0) / (g.diameter * 1.6));
+    let mut d = Drawing::new(width, height);
+    d.text(width / 2.0, 24.0, title, 15.0, "middle");
+    let (x0, cy) = (30.0, height / 2.0 + 15.0);
+    let r = g.lay_radius;
+    let half = g.strand_diameter / 2.0 * packing::CLOSING;
+    // a right laid rope's strands climb to the right as they come towards the eye
+    let hand = match rope.construction.lay {
+        crate::yarn::Hand::Z => 1.0,
+        crate::yarn::Hand::S => -1.0,
+    };
+    let steps = 240;
+    let mut pieces: Vec<Piece> = Vec::new();
+    for k in 0..strands {
+        let phase = TAU * k as f64 / strands as f64;
+        let at = |i: usize| {
+            let x = length * i as f64 / steps as f64;
+            let a = hand * TAU * x / g.lay_length + phase;
+            (x, r * a.sin(), r * a.cos())
+        };
+        for i in 0..steps {
+            let (xa, ya, za) = at(i);
+            let (xb, yb, zb) = at(i + 1);
+            let quad = [
+                (x0 + xa * scale, cy + (ya - half) * scale),
+                (x0 + xb * scale, cy + (yb - half) * scale),
+                (x0 + xb * scale, cy + (yb + half) * scale),
+                (x0 + xa * scale, cy + (ya + half) * scale),
+            ];
+            pieces.push(((za + zb) / 2.0, k, quad));
+        }
+    }
+    pieces.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (z, k, quad) in pieces {
+        let light = 0.45 + 0.55 * ((z / r.max(1e-12)) + 1.0) / 2.0;
+        d.shape(
+            &quad,
+            COLOURS[k % COLOURS.len()],
+            "none",
+            light.clamp(0.2, 1.0),
+        );
+    }
+    let ruler = g.lay_length * scale;
+    d.line(x0, height - 18.0, x0 + ruler, height - 18.0, "#444444", 2.0);
+    d.text(x0 + ruler / 2.0, height - 24.0, "one lay", 11.0, "middle");
     Ok(d.finish())
 }
