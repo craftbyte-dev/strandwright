@@ -1,0 +1,442 @@
+//! The command line: parse the arguments, run one command, write to the given output.
+//!
+//! Exit codes: 0 for an answer, 2 for an error, 3 when a check found something to look at.
+
+use std::io::Write;
+
+use clap::{Parser, Subcommand};
+
+mod basics;
+mod fibres;
+mod finishing;
+mod holding;
+mod making;
+
+use basics::*;
+use fibres::*;
+use finishing::*;
+use holding::*;
+use making::*;
+
+use crate::construction::{Construction, Kind};
+use crate::design::{self, Design, Hardness, Spec};
+use crate::error::{Error, Result};
+use crate::fibre::{self, Fibre, Origin};
+use crate::table::{self, Table};
+use crate::units::{self, Dimension, System};
+use crate::yarn::{self as spun, Yarn};
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "strandwright",
+    version,
+    about = "Rope making calculations for a ropewalk"
+)]
+struct Cli {
+    /// Report in inches round, fathoms, pounds and pounds force rather than metric units
+    #[arg(long, global = true)]
+    imperial: bool,
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand, Debug)]
+enum Command {
+    /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
+    /// of its kind with: convert "3600 dtex" all
+    Convert {
+        /// The quantity with its unit
+        quantity: String,
+        /// The unit to express it in, or "all"
+        unit: String,
+    },
+    /// Show a quantity in the units a report uses, for every kind it could be
+    Show {
+        /// The quantity with its unit
+        quantity: String,
+    },
+    /// List the rope fibres with their strength, stretch and how they stand up to weather
+    Fibres {
+        /// Order by: name, strength, stretch, density or weight for strength
+        #[arg(long, default_value = "catalogue")]
+        sort: String,
+        /// Only the natural or only the synthetic fibres
+        #[arg(long)]
+        only: Option<String>,
+    },
+    /// Everything the catalogue knows about one fibre
+    Fibre {
+        /// The fibre, by name or another name it goes by
+        name: String,
+    },
+    /// A yarn's size, twist angle and strength, and the twist that makes it strongest
+    Yarn(YarnArgs),
+    /// Read an existing rope's lay angle and hardness from its size and lay length
+    Measure {
+        /// The rope's size: 24 mm, or 3 in circ
+        #[arg(long)]
+        size: String,
+        /// Length of one lay, as 72 mm
+        #[arg(long, conflicts_with = "lays")]
+        lay: Option<String>,
+        /// Lays counted over a length, with --over
+        #[arg(long, requires = "over")]
+        lays: Option<f64>,
+        /// The length the lays were counted over, as 1 m
+        #[arg(long)]
+        over: Option<String>,
+        /// Strands in the rope
+        #[arg(long, default_value_t = 3)]
+        strands: usize,
+    },
+    /// Set up a rope for an order: yarns, twists and lay, and what the rope will weigh
+    Design(RopeArgs),
+    /// The rope a walk makes, or the walk a rope needs, and the yarn and fibre it takes
+    Walk {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The walk's length, to see what rope it makes
+        #[arg(long, conflicts_with = "length")]
+        walk: Option<String>,
+        /// The finished rope wanted, to see the walk and yarn it needs
+        #[arg(long)]
+        length: Option<String>,
+        /// Yarn lost at each end round the hooks and in the whipping
+        #[arg(long, default_value = "1 fathom")]
+        waste: String,
+    },
+    /// The turns of the forming and laying hooks, the sledge's travel and the time it takes
+    Hooks(HooksArgs),
+    /// What a rope will hold: built up from its yarns, against the tables, and at work
+    Strength(StrengthArgs),
+    /// List the knots and splices with the strength they keep, and the factor for each use
+    Knots,
+    /// How far a rope stretches under load, what it stores, and the force of a caught fall
+    Stretch(StretchArgs),
+    /// The tucks and rope a splice takes, and the length to cut for a finished rope
+    Splice(SpliceArgs),
+    /// The coil a length of rope makes, and what it weighs
+    Coil {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The length to coil
+        #[arg(long, default_value = "120 fathom")]
+        length: String,
+        /// The former it is wound round
+        #[arg(long, default_value = "400 mm")]
+        former: String,
+        /// How high the coil is wound
+        #[arg(long, default_value = "500 mm")]
+        height: String,
+    },
+    /// What a reel holds of a rope, layer by layer, and how a length lies on it
+    Reel {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The flanges' diameter
+        #[arg(long)]
+        flange: String,
+        /// The barrel's diameter
+        #[arg(long)]
+        barrel: String,
+        /// The width between the flanges
+        #[arg(long)]
+        width: String,
+        /// A length to wind on, to see whether it fits
+        #[arg(long)]
+        length: Option<String>,
+    },
+    /// The tar a length of rope's yarn takes, the kettle time and what it costs in strength
+    Tar {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The finished rope to tar the yarn for
+        #[arg(long)]
+        length: String,
+        /// light, half or full
+        #[arg(long, default_value = "half")]
+        level: String,
+        /// How fast the yarn draws through the kettle
+        #[arg(long, default_value = "20 m/min")]
+        draw: String,
+        /// Ends drawn through together
+        #[arg(long, default_value_t = 6)]
+        ends: usize,
+    },
+    /// A braided or plaited rope's lay, picks, weight and strength, beside a laid rope's
+    Braid {
+        /// The fibre
+        #[arg(long)]
+        fibre: String,
+        /// The size
+        #[arg(long)]
+        size: String,
+        /// 8, 12 or 16 strands
+        #[arg(long, default_value_t = 12)]
+        strands: usize,
+        /// The braid angle, degrees
+        #[arg(long, default_value = "20")]
+        angle: String,
+    },
+    /// Every fibre side by side: at one size, or the size each needs for a working load
+    Compare {
+        /// The size to compare at
+        #[arg(long, conflicts_with = "load")]
+        size: Option<String>,
+        /// A working load, to compare the size each fibre needs
+        #[arg(long)]
+        load: Option<String>,
+        /// What the rope is for
+        #[arg(long = "use", default_value = "static")]
+        use_: String,
+        /// hawser, shroud or cable
+        #[arg(long, default_value = "hawser")]
+        kind: String,
+    },
+    /// Draw a rope: its cross section or its register plate, to an SVG file
+    Draw {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// section, side or plate
+        #[arg(long, default_value = "section")]
+        view: String,
+        /// Lays to show in a side view
+        #[arg(long, default_value_t = 3.0)]
+        lays: f64,
+        /// The SVG file to write
+        #[arg(long)]
+        svg: std::path::PathBuf,
+    },
+    /// The smallest stock rope that carries a working load
+    Size {
+        /// The fibre
+        #[arg(long)]
+        fibre: String,
+        /// The load the rope must carry at work
+        #[arg(long)]
+        load: String,
+        /// What the rope is for
+        #[arg(long = "use", default_value = "static")]
+        use_: String,
+        /// The knot or splice the load comes through
+        #[arg(long)]
+        end: Option<String>,
+        /// hawser, shroud or cable
+        #[arg(long, default_value = "hawser")]
+        kind: String,
+        /// soft, medium or hard
+        #[arg(long, default_value = "medium")]
+        hardness: String,
+    },
+}
+
+/// The arguments that order a rope, shared by every command that works on one.
+#[derive(clap::Args, Debug, Clone)]
+struct RopeArgs {
+    /// The fibre
+    #[arg(long)]
+    fibre: String,
+    /// The finished size: 24 mm, or 3 in circ
+    #[arg(long)]
+    size: String,
+    /// hawser (three strand), shroud (four round a heart) or cable (three hawsers)
+    #[arg(long, default_value = "hawser")]
+    kind: String,
+    /// soft, medium or hard
+    #[arg(long, default_value = "medium")]
+    hardness: String,
+    /// The yarn count to spin; the usual count for the size when not given
+    #[arg(long)]
+    yarn: Option<String>,
+    /// Yarns in each strand, when the plate is already drilled; sets the yarn count to suit
+    #[arg(long, conflicts_with = "yarn")]
+    yarns: Option<usize>,
+    /// The hand of the finished rope: right (Z) or left (S); the usual hand when not given
+    #[arg(long)]
+    lay: Option<String>,
+}
+
+impl RopeArgs {
+    /// The order these arguments describe.
+    fn spec(&self) -> Result<Spec> {
+        let kind = Kind::parse(&self.kind)?;
+        let mut spec = Spec::new(kind, fibre::named(&self.fibre)?, units::size(&self.size)?)?;
+        spec.hardness = Hardness::parse(&self.hardness)?;
+        if let Some(y) = &self.yarn {
+            spec.yarn_tex = Some(units::tex(y)?);
+        }
+        if let Some(h) = &self.lay {
+            spec.construction = Construction {
+                kind,
+                lay: spun::Hand::parse(h)?,
+            };
+        }
+        if let Some(n) = self.yarns {
+            spec.yarn_tex = Some(design::yarn_tex_for(&spec, n)?);
+        }
+        Ok(spec)
+    }
+
+    /// The rope designed for this order.
+    fn design(&self) -> Result<Design> {
+        design::design(&self.spec()?)
+    }
+}
+
+/// Write text to the output, turning a failed write into an error.
+pub(crate) fn write_out(out: &mut dyn Write, text: &str) -> Result<()> {
+    out.write_all(text.as_bytes())
+        .map_err(|e| Error::io("standard output", e))
+}
+
+/// A number to six significant figures without trailing zeros, for conversions.
+pub fn pretty(value: f64) -> String {
+    if value == 0.0 || !value.is_finite() {
+        return format!("{value}");
+    }
+    let magnitude = value.abs().log10().floor() as i32;
+    if !(-4..=9).contains(&magnitude) {
+        return format!("{value:.5e}");
+    }
+    let decimals = (5 - magnitude).max(0) as usize;
+    let s = format!("{value:.decimals$}");
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        s
+    };
+    if s == "-0" {
+        "0".to_string()
+    } else {
+        s
+    }
+}
+
+fn yes_no(b: bool) -> String {
+    if b { "yes" } else { "no" }.to_string()
+}
+
+fn percent(fraction: f64, decimals: usize) -> String {
+    format!("{}%", units::fixed(fraction * 100.0, decimals))
+}
+
+fn degrees_text(radians: f64) -> String {
+    format!("{} deg", units::fixed(radians.to_degrees(), 1))
+}
+
+/// A name with "a" or "an" before it, as English wants.
+pub fn with_article(name: &str) -> String {
+    let an = name.starts_with(['a', 'e', 'i', 'o', 'u']);
+    format!("{} {name}", if an { "an" } else { "a" })
+}
+
+/// Run the command line given its arguments, program name first. Returns the exit code for
+/// an answer; an error is returned for `main` to print, and exits 2.
+pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
+    let cli = match Cli::try_parse_from(args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            use clap::error::ErrorKind;
+            let text = e.render().to_string();
+            return match e.kind() {
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
+                    write_out(out, &text)?;
+                    Ok(0)
+                }
+                _ => Err(Error::Parse {
+                    what: "the command line",
+                    text: text.trim_end().to_string(),
+                }),
+            };
+        }
+    };
+    let sys = if cli.imperial {
+        System::Imperial
+    } else {
+        System::Metric
+    };
+    match cli.command {
+        Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
+        Command::Show { quantity } => show_command(&quantity, sys, out),
+        Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),
+        Command::Fibre { name } => fibre_command(&name, out),
+        Command::Yarn(a) => yarn_command(&a, sys, out),
+        Command::Measure {
+            size,
+            lay,
+            lays,
+            over,
+            strands,
+        } => {
+            let count = lays.zip(over.as_deref());
+            measure_command(&size, lay.as_deref(), count, strands, sys, out)
+        }
+        Command::Design(a) => design_command(&a, sys, out),
+        Command::Walk {
+            rope,
+            walk,
+            length,
+            waste,
+        } => walk_command(&rope, walk.as_deref(), length.as_deref(), &waste, sys, out),
+        Command::Hooks(a) => hooks_command(&a, sys, out),
+        Command::Strength(a) => strength_command(&a, sys, out),
+        Command::Knots => knots_command(out),
+        Command::Stretch(a) => stretch_command(&a, sys, out),
+        Command::Splice(a) => splice_command(&a, sys, out),
+        Command::Draw {
+            rope,
+            view,
+            lays,
+            svg,
+        } => draw_command(&rope, &view, lays, &svg, sys, out),
+        Command::Compare {
+            size,
+            load,
+            use_,
+            kind,
+        } => compare_command(size.as_deref(), load.as_deref(), &use_, &kind, sys, out),
+        Command::Braid {
+            fibre,
+            size,
+            strands,
+            angle,
+        } => braid_command(&fibre, &size, strands, &angle, sys, out),
+        Command::Tar {
+            rope,
+            length,
+            level,
+            draw,
+            ends,
+        } => tar_command(&rope, &length, &level, &draw, ends, sys, out),
+        Command::Coil {
+            rope,
+            length,
+            former,
+            height,
+        } => coil_command(&rope, &length, &former, &height, sys, out),
+        Command::Reel {
+            rope,
+            flange,
+            barrel,
+            width,
+            length,
+        } => reel_command(&rope, &flange, &barrel, &width, length.as_deref(), sys, out),
+        Command::Size {
+            fibre,
+            load,
+            use_,
+            end,
+            kind,
+            hardness,
+        } => size_command(
+            &fibre,
+            &load,
+            &use_,
+            end.as_deref(),
+            &kind,
+            &hardness,
+            sys,
+            out,
+        ),
+    }
+}
