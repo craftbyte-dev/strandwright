@@ -10,6 +10,7 @@ pub mod braid;
 pub mod cli;
 pub mod construction;
 pub mod count;
+pub mod date;
 pub mod design;
 pub mod drawings;
 pub mod elastic;
