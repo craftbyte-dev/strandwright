@@ -1,0 +1,118 @@
+//! Commands that read an order book.
+
+use super::*;
+
+use crate::book::{self, Book};
+
+/// Read an order book, and the units its report is written in: the book's own unless the
+/// command line asked for imperial.
+pub(super) fn open(path: &std::path::Path, imperial: bool) -> Result<(Book, System)> {
+    let b = book::read(path)?;
+    let sys = if imperial {
+        System::Imperial
+    } else {
+        b.ropery.system
+    };
+    Ok((b, sys))
+}
+
+pub(super) fn info_command(
+    path: &std::path::Path,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let (b, sys) = open(path, imperial)?;
+    let r = &b.ropery;
+    let l = Dimension::Length;
+    let rows = vec![
+        ("ropery", r.name.clone()),
+        (
+            "walk",
+            format!(
+                "{}, {} lost at each end",
+                sys.show(l, r.walk.length),
+                sys.show(l, r.walk.end_waste)
+            ),
+        ),
+        (
+            "hooks",
+            format!(
+                "forming {} rpm, laying {} rpm, {}",
+                units::fixed(r.forming, 0),
+                units::fixed(r.laying, 0),
+                r.method.name()
+            ),
+        ),
+        (
+            "spinning",
+            format!(
+                "{} frames of {} an hour",
+                r.spinners,
+                sys.show(Dimension::Mass, r.spin_per_hour)
+            ),
+        ),
+        (
+            "crew",
+            format!(
+                "{} for {} hours a day at {} {} an hour",
+                r.crew,
+                units::fixed(r.hours, 1),
+                units::fixed(r.wage, 2),
+                r.currency
+            ),
+        ),
+        (
+            "starts",
+            r.start.map_or("not set".to_string(), |d| d.to_string()),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    if !b.stock.is_empty() {
+        let mut t = Table::new(&["fibre", "held", "price a kg"]);
+        for s in &b.stock {
+            t.row(vec![
+                s.fibre.name.to_string(),
+                sys.show(Dimension::Mass, s.held),
+                format!("{} {}", units::fixed(s.price, 2), r.currency),
+            ]);
+        }
+        write_out(out, "\n")?;
+        write_out(out, &t.render())?;
+    }
+    let mut t = Table::new(&[
+        "order", "customer", "rope", "length", "ropes", "yarns", "weight", "due",
+    ])
+    .text_columns(&[1, 2]);
+    let mut weight = 0.0;
+    for o in &b.orders {
+        let d = o.design()?;
+        let w = d.geometry.mass * o.total_length();
+        weight += w;
+        t.row(vec![
+            o.id.clone(),
+            o.customer.clone(),
+            format!(
+                "{} {} {}",
+                sys.size(d.geometry.diameter),
+                o.spec.fibre.name,
+                o.spec.construction.kind.name()
+            ),
+            sys.show(l, o.length),
+            o.count.to_string(),
+            d.rope.yarns.to_string(),
+            sys.show(Dimension::Mass, w),
+            o.due.map_or(String::new(), |d| d.to_string()),
+        ]);
+    }
+    write_out(out, "\n")?;
+    write_out(out, &t.render())?;
+    write_out(
+        out,
+        &format!(
+            "\n{} orders, {} of rope to make\n",
+            b.orders.len(),
+            sys.show(Dimension::Mass, weight)
+        ),
+    )?;
+    Ok(0)
+}

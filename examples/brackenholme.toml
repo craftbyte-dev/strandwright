@@ -1,0 +1,95 @@
+# Brackenholme Ropery: a working heritage ropewalk laying natural fibre rope by hand and
+# horse gin, with a forming machine of four hooks at the head of a 300 metre walk.
+
+[ropery]
+name = "Brackenholme Ropery"
+walk = "300 m"
+end_waste = "1 fathom"
+forming = "48 rpm"
+laying = "30 rpm"
+method = "after-turn"
+spinners = 2
+spin_per_hour = "18 kg"
+hours = 7.5
+crew = 4
+wage = 17.80
+currency = "GBP"
+overhead = 0.35
+margin = 0.15
+start = "2025-05-05"
+
+[[stock]]
+fibre = "manila"
+held = "1200 kg"
+price = 4.60
+
+[[stock]]
+fibre = "hemp"
+held = "350 kg"
+price = 6.10
+
+[[stock]]
+fibre = "sisal"
+held = "500 kg"
+price = 2.40
+
+[[order]]
+id = "BH-101"
+customer = "Saltmarsh Harbour Trust"
+fibre = "manila"
+size = "24 mm"
+length = "120 fathom"
+count = 2
+ends = ["eye", "back"]
+eye = "450 mm"
+due = "2025-05-23"
+load = "4 kN"
+use = "mooring"
+
+[[order]]
+id = "BH-102"
+customer = "Furnace Mill Museum"
+fibre = "hemp"
+size = "3 in circ"
+kind = "shroud"
+hardness = "hard"
+length = "40 m"
+ends = ["eye"]
+eye = "300 mm"
+tarred = "half"
+due = "2025-06-06"
+load = "3 kN"
+use = "lifting"
+
+[[order]]
+id = "BH-103"
+customer = "Upper Dale Canal Society"
+fibre = "hemp"
+size = "20 mm"
+length = "60 m"
+count = 3
+tarred = "full"
+ends = ["back", "eye"]
+eye = "600 mm"
+due = "2025-05-30"
+
+[[order]]
+id = "BH-104"
+customer = "Kettlewick Walled Garden"
+fibre = "sisal"
+size = "12 mm"
+hardness = "soft"
+length = "100 m"
+count = 4
+due = "2025-06-13"
+
+[[order]]
+id = "BH-105"
+customer = "Saltmarsh Harbour Trust"
+fibre = "manila"
+size = "60 mm"
+kind = "cable"
+length = "50 m"
+due = "2025-06-27"
+load = "15 kN"
+use = "mooring"

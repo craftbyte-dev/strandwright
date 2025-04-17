@@ -343,6 +343,19 @@ pub fn read(path: &std::path::Path) -> Result<Book> {
     parse(&text).map_err(|e| Error::io(path, e))
 }
 
+impl Order {
+    /// The rope designed for this order.
+    pub fn design(&self) -> Result<crate::design::Design> {
+        crate::design::design(&self.spec)
+            .map_err(|e| Error::spec(format!("order {}: {e}", self.id)))
+    }
+
+    /// Every rope of the order together, m.
+    pub fn total_length(&self) -> f64 {
+        self.length * self.count as f64
+    }
+}
+
 impl Book {
     /// The stock of a fibre, if the store holds it.
     pub fn stock_of(&self, fibre: &Fibre) -> Option<&Stock> {

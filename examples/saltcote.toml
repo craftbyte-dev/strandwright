@@ -1,0 +1,72 @@
+# Saltcote Cordage: a small modern ropery laying synthetic three strand on a powered walk of
+# 600 feet, quoting in inches round and pounds as its fishing and yachting trade expects.
+
+[ropery]
+name = "Saltcote Cordage"
+walk = "600 ft"
+end_waste = "4 ft"
+units = "imperial"
+forming = "90 rpm"
+laying = "60 rpm"
+method = "harden-first"
+spinners = 1
+spin_per_hour = "30 kg"
+hours = 8
+crew = 3
+wage = 21.50
+currency = "GBP"
+overhead = 0.45
+margin = 0.25
+start = "2025-05-12"
+
+[[stock]]
+fibre = "polyester"
+held = "900 kg"
+price = 5.20
+
+[[stock]]
+fibre = "nylon"
+held = "400 kg"
+price = 6.80
+
+[[stock]]
+fibre = "polypropylene"
+held = "600 kg"
+price = 2.10
+
+[[order]]
+id = "SC-21"
+customer = "Pentreath Fish Farm"
+fibre = "polypropylene"
+size = "2 in circ"
+length = "100 fathom"
+count = 6
+due = "2025-05-23"
+load = "1.5 kN"
+use = "mooring"
+
+[[order]]
+id = "SC-22"
+customer = "Gull Island Yacht Club"
+fibre = "nylon"
+size = "2.5 in circ"
+length = "30 fathom"
+count = 4
+ends = ["eye", "back"]
+eye = "12 in"
+due = "2025-05-30"
+load = "5 kN"
+use = "mooring"
+
+[[order]]
+id = "SC-23"
+customer = "Harbour Crane Hire"
+fibre = "polyester"
+size = "3 in circ"
+length = "20 fathom"
+count = 2
+ends = ["eye", "eye"]
+eye = "10 in"
+due = "2025-06-06"
+load = "8 kN"
+use = "lifting"

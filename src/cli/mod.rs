@@ -7,12 +7,14 @@ use std::io::Write;
 use clap::{Parser, Subcommand};
 
 mod basics;
+mod books;
 mod fibres;
 mod finishing;
 mod holding;
 mod making;
 
 use basics::*;
+use books::*;
 use fibres::*;
 use finishing::*;
 use holding::*;
@@ -42,6 +44,11 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Command {
+    /// Summarise an order book: the ropery, its stock and its orders
+    Info {
+        /// The order book, a TOML file
+        book: std::path::PathBuf,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -356,6 +363,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         System::Metric
     };
     match cli.command {
+        Command::Info { book } => info_command(&book, cli.imperial, out),
         Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
         Command::Show { quantity } => show_command(&quantity, sys, out),
         Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),
