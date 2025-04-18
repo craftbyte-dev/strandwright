@@ -24,6 +24,7 @@ pub mod knots;
 pub mod measure;
 pub mod numeric;
 pub mod packing;
+pub mod plan;
 pub mod rope;
 pub mod select;
 pub mod splice;
