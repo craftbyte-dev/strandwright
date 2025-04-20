@@ -49,6 +49,11 @@ enum Command {
         /// The order book, a TOML file
         book: std::path::PathBuf,
     },
+    /// Plan the walk: the runs each order's ropes are laid in, and the fibre the book needs
+    Plan {
+        /// The order book, a TOML file
+        book: std::path::PathBuf,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -364,6 +369,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
     };
     match cli.command {
         Command::Info { book } => info_command(&book, cli.imperial, out),
+        Command::Plan { book } => plan_command(&book, cli.imperial, out),
         Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
         Command::Show { quantity } => show_command(&quantity, sys, out),
         Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),

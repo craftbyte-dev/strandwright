@@ -43,3 +43,30 @@ fn info_on_a_missing_book() {
     assert_eq!(code, 2);
     assert!(out.contains("no-such-book.toml"), "{out}");
 }
+
+#[test]
+fn plan_lists_runs_and_fibre() {
+    let out = ok(&["plan", &example("brackenholme.toml")]);
+    assert!(out.contains("runs of the 300.00 m walk"), "{out}");
+    assert!(out.contains("BH-104/1"), "{out}");
+    assert!(out.contains("BH-104/4"), "{out}");
+    assert!(out.contains("spare"), "{out}");
+    assert!(out.lines().any(|l| l.starts_with("manila")), "{out}");
+    assert!(out.contains("to buy"), "{out}");
+}
+
+#[test]
+fn plan_exits_three_when_a_rope_is_too_long() {
+    let dir = std::env::temp_dir().join(format!("strandwright-books-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("long.toml");
+    std::fs::write(
+        &path,
+        "[ropery]\nname = \"R\"\nwalk = \"100 m\"\n[[order]]\nid = \"L1\"\ncustomer = \"c\"\nfibre = \"hemp\"\nsize = \"16 mm\"\nlength = \"200 m\"\n",
+    )
+    .unwrap();
+    let (code, out) = run(&["plan", path.to_str().unwrap()]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("longer than the walk"), "{out}");
+    assert!(out.contains("1 runs need more walk"), "{out}");
+}

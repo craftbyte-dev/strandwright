@@ -116,3 +116,83 @@ pub(super) fn info_command(
     )?;
     Ok(0)
 }
+
+/// A make of rope in a few words.
+pub(super) fn make_text(d: &crate::design::Design, sys: System) -> String {
+    format!(
+        "{} {} {}",
+        sys.size(d.geometry.diameter),
+        d.rope.fibre.name,
+        d.rope.construction.kind.name()
+    )
+}
+
+pub(super) fn plan_command(
+    path: &std::path::Path,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::plan;
+    let (b, sys) = open(path, imperial)?;
+    let runs = plan::runs(&b)?;
+    let l = Dimension::Length;
+    let w = &b.ropery.walk;
+    let mut t =
+        Table::new(&["run", "rope", "pieces", "laid", "drawn out", ""]).text_columns(&[1, 2, 5]);
+    let mut over = 0;
+    for (i, run) in runs.iter().enumerate() {
+        let pieces: Vec<String> = run
+            .pieces
+            .iter()
+            .map(|p| format!("{}/{}", p.order, p.number))
+            .collect();
+        let mark = if run.too_long(w) {
+            over += 1;
+            "longer than the walk".to_string()
+        } else {
+            format!("{} spare", sys.show(l, w.length - run.drawn))
+        };
+        t.row(vec![
+            (i + 1).to_string(),
+            make_text(&run.design, sys),
+            pieces.join(" "),
+            sys.show(l, run.rope),
+            sys.show(l, run.drawn),
+            mark,
+        ]);
+    }
+    write_out(
+        out,
+        &format!(
+            "{} runs of the {} walk\n\n",
+            runs.len(),
+            sys.show(l, w.length)
+        ),
+    )?;
+    write_out(out, &t.render())?;
+    let m = Dimension::Mass;
+    let mut n = Table::new(&["fibre", "yarn", "fibre", "held", "to buy"]);
+    for need in plan::needs(&b, &runs) {
+        n.row(vec![
+            need.fibre.name.to_string(),
+            sys.show(m, need.yarn),
+            sys.show(m, need.fibre_mass),
+            sys.show(m, need.held),
+            if need.short() > 0.0 {
+                sys.show(m, need.short())
+            } else {
+                "none".to_string()
+            },
+        ]);
+    }
+    write_out(out, "\n")?;
+    write_out(out, &n.render())?;
+    if over > 0 {
+        write_out(
+            out,
+            &format!("\n{over} runs need more walk than {} has\n", b.ropery.name),
+        )?;
+        return Ok(3);
+    }
+    Ok(0)
+}
