@@ -26,6 +26,7 @@ pub mod numeric;
 pub mod packing;
 pub mod plan;
 pub mod rope;
+pub mod schedule;
 pub mod select;
 pub mod splice;
 pub mod strength;
