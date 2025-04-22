@@ -196,3 +196,59 @@ pub(super) fn plan_command(
     }
     Ok(0)
 }
+
+pub(super) fn schedule_command(
+    path: &std::path::Path,
+    from: Option<&str>,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::{date::Date, plan, schedule};
+    let (b, sys) = open(path, imperial)?;
+    let runs = plan::runs(&b)?;
+    let from = from.map(Date::parse).transpose()?;
+    let slots = schedule::schedule(&b, &runs, from)?;
+    let mut t = Table::new(&[
+        "run", "rope", "orders", "spin", "walk", "starts", "done", "due", "",
+    ])
+    .text_columns(&[1, 2, 8]);
+    let mut late = 0;
+    for s in &slots {
+        let run = &runs[s.run];
+        let mark = match s.late() {
+            Some(days) => {
+                late += 1;
+                format!("{days} days late")
+            }
+            None => String::new(),
+        };
+        t.row(vec![
+            (s.run + 1).to_string(),
+            make_text(&run.design, sys),
+            run.orders().join(" "),
+            format!("{} h", units::fixed(s.work.spinning, 1)),
+            format!("{} h", units::fixed(s.work.walk(), 1)),
+            s.start_date.to_string(),
+            s.end_date.to_string(),
+            s.due.map_or(String::new(), |d| d.to_string()),
+            mark,
+        ]);
+    }
+    write_out(out, &t.render())?;
+    let walk: f64 = slots.iter().map(|s| s.work.walk()).sum();
+    let last = slots.iter().map(|s| s.end_date).max();
+    write_out(
+        out,
+        &format!(
+            "\n{} hours on the walk, {} working days; done by {}\n",
+            units::fixed(walk, 1),
+            units::fixed(walk / b.ropery.hours, 1),
+            last.map_or("-".to_string(), |d| d.to_string())
+        ),
+    )?;
+    if late > 0 {
+        write_out(out, &format!("{late} runs finish after their due date\n"))?;
+        return Ok(3);
+    }
+    Ok(0)
+}

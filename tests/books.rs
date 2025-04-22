@@ -70,3 +70,29 @@ fn plan_exits_three_when_a_rope_is_too_long() {
     assert!(out.contains("longer than the walk"), "{out}");
     assert!(out.contains("1 runs need more walk"), "{out}");
 }
+
+#[test]
+fn schedule_from_the_books_start() {
+    let out = ok(&["schedule", &example("brackenholme.toml")]);
+    assert!(out.contains("2025-05-05"), "{out}");
+    assert!(out.contains("hours on the walk"), "{out}");
+    assert!(out.contains("BH-101"), "{out}");
+    assert!(!out.contains("days late"), "{out}");
+}
+
+#[test]
+fn schedule_from_a_late_start_flags_the_orders() {
+    let (code, out) = run(&[
+        "schedule",
+        &example("saltcote.toml"),
+        "--from",
+        "2025-08-04",
+    ]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("days late"), "{out}");
+    assert!(out.contains("finish after their due date"), "{out}");
+    assert_eq!(
+        run(&["schedule", &example("saltcote.toml"), "--from", "next week"]).0,
+        2
+    );
+}
