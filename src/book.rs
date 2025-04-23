@@ -65,6 +65,7 @@ struct RawRopery {
     currency: Option<String>,
     overhead: Option<f64>,
     margin: Option<f64>,
+    tar_price: Option<f64>,
     start: Option<String>,
 }
 
@@ -124,6 +125,8 @@ pub struct Ropery {
     pub overhead: f64,
     /// Margin as a share of cost.
     pub margin: f64,
+    /// Price of a kilogram of tar.
+    pub tar_price: f64,
     /// The first working day of the schedule.
     pub start: Option<Date>,
 }
@@ -212,6 +215,11 @@ fn ropery(r: RawRopery) -> Result<Ropery> {
         currency: r.currency.unwrap_or_else(|| "GBP".to_string()),
         overhead: fraction("the overhead", r.overhead.unwrap_or(0.3))?,
         margin: fraction("the margin", r.margin.unwrap_or(0.2))?,
+        tar_price: match r.tar_price {
+            Some(p) if p.is_finite() && p >= 0.0 => p,
+            Some(p) => return Err(Error::spec(format!("tar priced at {p}"))),
+            None => 3.5,
+        },
         start: r.start.as_deref().map(Date::parse).transpose()?,
     })
 }

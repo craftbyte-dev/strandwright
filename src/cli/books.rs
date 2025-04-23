@@ -252,3 +252,67 @@ pub(super) fn schedule_command(
     }
     Ok(0)
 }
+
+pub(super) fn cost_command(
+    path: &std::path::Path,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let (b, sys) = open(path, imperial)?;
+    let runs = crate::plan::runs(&b)?;
+    let costs = crate::cost::costings(&b, &runs)?;
+    let cur = &b.ropery.currency;
+    let money = |v: f64| units::fixed(v, 2);
+    let mut t = Table::new(&[
+        "order", "fibre", "tar", "labour", "overhead", "cost", "price", "a metre",
+    ]);
+    let (mut cost, mut price) = (0.0, 0.0);
+    let mut unpriced = Vec::new();
+    for c in &costs {
+        cost += c.cost();
+        price += c.price();
+        if c.unpriced {
+            unpriced.push(c.order.clone());
+        }
+        let per = match sys {
+            System::Metric => c.per_metre(),
+            System::Imperial => c.per_metre() * units::FATHOM,
+        };
+        t.row(vec![
+            c.order.clone(),
+            money(c.fibre),
+            money(c.tar),
+            money(c.labour),
+            money(c.overhead),
+            money(c.cost()),
+            money(c.price()),
+            money(per),
+        ]);
+    }
+    let per = match sys {
+        System::Metric => "a metre",
+        System::Imperial => "a fathom",
+    };
+    write_out(out, &format!("in {cur}, the last column {per}\n\n"))?;
+    write_out(out, &t.render())?;
+    write_out(
+        out,
+        &format!(
+            "\ncost {} {cur}, priced at {} {cur} with a margin of {}\n",
+            money(cost),
+            money(price),
+            percent(b.ropery.margin, 0)
+        ),
+    )?;
+    if !unpriced.is_empty() {
+        write_out(
+            out,
+            &format!(
+                "no fibre price for {}: their fibre is not costed\n",
+                unpriced.join(", ")
+            ),
+        )?;
+        return Ok(3);
+    }
+    Ok(0)
+}

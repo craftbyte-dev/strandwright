@@ -10,6 +10,7 @@ pub mod book;
 pub mod braid;
 pub mod cli;
 pub mod construction;
+pub mod cost;
 pub mod count;
 pub mod date;
 pub mod design;

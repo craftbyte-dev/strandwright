@@ -96,3 +96,15 @@ fn schedule_from_a_late_start_flags_the_orders() {
         2
     );
 }
+
+#[test]
+fn cost_prices_every_order() {
+    let out = ok(&["cost", &example("brackenholme.toml")]);
+    assert!(out.starts_with("in GBP, the last column a metre"), "{out}");
+    for id in ["BH-101", "BH-102", "BH-103", "BH-104", "BH-105"] {
+        assert!(out.contains(id), "{id}: {out}");
+    }
+    assert!(out.contains("margin of 15%"), "{out}");
+    let out = ok(&["cost", &example("saltcote.toml")]);
+    assert!(out.contains("a fathom"), "{out}");
+}
