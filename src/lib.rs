@@ -8,6 +8,7 @@
 
 pub mod book;
 pub mod braid;
+pub mod check;
 pub mod cli;
 pub mod construction;
 pub mod cost;

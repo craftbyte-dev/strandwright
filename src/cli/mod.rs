@@ -67,6 +67,11 @@ enum Command {
         /// The order book, a TOML file
         book: std::path::PathBuf,
     },
+    /// Check an order book for anything that cannot be made as ordered; exits 3 on a finding
+    Check {
+        /// The order book, a TOML file
+        book: std::path::PathBuf,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -383,6 +388,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
     match cli.command {
         Command::Info { book } => info_command(&book, cli.imperial, out),
         Command::Plan { book } => plan_command(&book, cli.imperial, out),
+        Command::Check { book } => check_command(&book, cli.imperial, out),
         Command::Cost { book } => cost_command(&book, cli.imperial, out),
         Command::Schedule { book, from } => {
             schedule_command(&book, from.as_deref(), cli.imperial, out)

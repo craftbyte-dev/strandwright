@@ -316,3 +316,42 @@ pub(super) fn cost_command(
     }
     Ok(0)
 }
+
+pub(super) fn check_command(
+    path: &std::path::Path,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let (b, _) = open(path, imperial)?;
+    let found = crate::check::check(&b)?;
+    if found.is_empty() {
+        write_out(
+            out,
+            &format!(
+                "{}: {} orders, nothing to look at\n",
+                b.ropery.name,
+                b.orders.len()
+            ),
+        )?;
+        return Ok(0);
+    }
+    let mut t = Table::new(&["", "order", "rule", "finding"]).text_columns(&[1, 2, 3]);
+    for f in &found {
+        t.row(vec![
+            f.severity.word().to_string(),
+            f.order.clone().unwrap_or_default(),
+            f.rule.to_string(),
+            f.message.clone(),
+        ]);
+    }
+    write_out(out, &t.render())?;
+    let faults = found
+        .iter()
+        .filter(|f| f.severity == crate::check::Severity::Fault)
+        .count();
+    write_out(
+        out,
+        &format!("\n{faults} faults, {} warnings\n", found.len() - faults),
+    )?;
+    Ok(3)
+}
