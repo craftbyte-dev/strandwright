@@ -84,3 +84,83 @@ fn many_ropes_too_long_make_one_finding() {
     assert_eq!(f.len(), 1, "{f:?}");
     assert!(f[0].message.starts_with("4 ropes need"), "{}", f[0].message);
 }
+
+#[test]
+fn a_rope_too_weak_for_its_load_is_a_fault() {
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "load = \"20 kN\"\nuse = \"lifting\"\n")
+    ));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "strength" && x.severity == Severity::Fault),
+        "{f:?}"
+    );
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "load = \"1 kN\"\nuse = \"mooring\"\n")
+    ));
+    assert!(!f.iter().any(|x| x.rule == "strength"), "{f:?}");
+}
+
+#[test]
+fn tar_and_splices_cut_the_working_load() {
+    let b = book::parse(&format!(
+        "{HEAD}{}{}",
+        order("P", "").replace("manila", "hemp"),
+        order("T", "tarred = \"full\"\nends = [\"short\"]\n").replace("manila", "hemp")
+    ))
+    .unwrap();
+    let plain = check::working_load(b.order("P").unwrap()).unwrap();
+    let tarred = check::working_load(b.order("T").unwrap()).unwrap();
+    assert!((tarred / plain - 0.8 * 0.85).abs() < 1e-9);
+}
+
+#[test]
+fn a_laid_rope_for_lifting_warns_of_torque() {
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "load = \"1 kN\"\nuse = \"lifting\"\n")
+    ));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "torque" && x.severity == Severity::Warning),
+        "{f:?}"
+    );
+}
+
+#[test]
+fn stock_missing_or_short() {
+    let none = findings(&format!("{HEAD}{}", order("A", "")));
+    assert!(
+        none.is_empty(),
+        "a book with no stock list does not track stock: {none:?}"
+    );
+    let stock = "[[stock]]\nfibre = \"hemp\"\nheld = \"1 kg\"\nprice = 1.0\n";
+    let f = findings(&format!("{HEAD}{stock}{}", order("A", "")));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "stock" && x.severity == Severity::Fault),
+        "{f:?}"
+    );
+    let f = findings(&format!(
+        "{HEAD}{stock}{}",
+        order("A", "").replace("manila", "hemp")
+    ));
+    let short = f.iter().find(|x| x.rule == "stock").unwrap();
+    assert_eq!(short.severity, Severity::Warning);
+    assert!(short.message.contains("buy"), "{}", short.message);
+}
+
+#[test]
+fn a_late_order_is_a_warning_when_the_book_has_a_start() {
+    let head = format!("{HEAD}start = \"2025-06-02\"\n");
+    let f = findings(&format!("{head}{}", order("A", "due = \"2025-05-01\"\n")));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "due" && x.message.contains("days after")),
+        "{f:?}"
+    );
+    let f = findings(&format!("{HEAD}{}", order("A", "due = \"2025-05-01\"\n")));
+    assert!(!f.iter().any(|x| x.rule == "due"), "{f:?}");
+}

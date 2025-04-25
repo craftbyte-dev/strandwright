@@ -134,12 +134,147 @@ fn design_rules(book: &Book, found: &mut Vec<Finding>) -> Result<()> {
     Ok(())
 }
 
+/// The working load an order's rope will carry: the lower of its built up and guide strengths,
+/// cut by its tarring and its weakest spliced end, over the use's factor.
+pub fn working_load(order: &crate::book::Order) -> Result<f64> {
+    let d = order.design()?;
+    let built = crate::strength::breaking_force(&d.rope)?.force;
+    let guide =
+        crate::strength::guide(d.rope.fibre, d.rope.construction.kind, d.geometry.diameter)?;
+    let mut breaking = built.min(guide);
+    if let Some(level) = order.tar {
+        breaking *= level.strength_kept();
+    }
+    let weakest = order
+        .ends
+        .iter()
+        .filter_map(|k| crate::knots::named(k.name()).ok())
+        .map(|t| t.efficiency)
+        .fold(1.0, f64::min);
+    breaking *= weakest;
+    let use_ = match order.use_ {
+        Some(u) => u,
+        None => crate::knots::use_named("static")?,
+    };
+    Ok(breaking / use_.factor)
+}
+
+/// Rules about what each rope must hold and how it behaves under it.
+fn strength_rules(book: &Book, found: &mut Vec<Finding>) -> Result<()> {
+    for o in &book.orders {
+        let id = Some(o.id.as_str());
+        if let Some(load) = o.load {
+            let can = working_load(o)?;
+            if can < load {
+                found.push(Finding::new(
+                    Severity::Fault,
+                    id,
+                    "strength",
+                    format!(
+                        "it carries {:.2} kN at work and the customer means to put {:.2} kN on it; go up a size",
+                        can / 1e3,
+                        load / 1e3
+                    ),
+                ));
+            }
+        }
+        if let Some(u) = o.use_ {
+            if matches!(u.name, "lifting" | "people") {
+                let d = o.design()?;
+                let torque = crate::form::torque_factor(&d.rope)?;
+                if torque.abs() >= 0.08 {
+                    found.push(Finding::new(
+                        Severity::Warning,
+                        id,
+                        "torque",
+                        format!(
+                            "a laid rope unlays under a hanging load (torque {torque:.3}); fit a swivel or use a plaited rope"
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Rules about the fibre in the store, when the book keeps a stock list.
+fn stock_rules(book: &Book, runs: &[Run], found: &mut Vec<Finding>) {
+    if book.stock.is_empty() {
+        return;
+    }
+    for need in plan::needs(book, runs) {
+        let users: Vec<&str> = book
+            .orders
+            .iter()
+            .filter(|o| o.spec.fibre.name == need.fibre.name)
+            .map(|o| o.id.as_str())
+            .collect();
+        match book.stock_of(need.fibre) {
+            None => found.push(Finding::new(
+                Severity::Fault,
+                None,
+                "stock",
+                format!(
+                    "no {} in the store for {}; buy {:.0} kg",
+                    need.fibre.name,
+                    users.join(", "),
+                    need.fibre_mass
+                ),
+            )),
+            Some(_) if need.short() > 0.0 => found.push(Finding::new(
+                Severity::Warning,
+                None,
+                "stock",
+                format!(
+                    "{} needs {:.0} kg of {} and the store holds {:.0} kg; buy {:.0} kg",
+                    users.join(", "),
+                    need.fibre_mass,
+                    need.fibre.name,
+                    need.held,
+                    need.short()
+                ),
+            )),
+            Some(_) => {}
+        }
+    }
+}
+
+/// Rules about the calendar, when the book has a start date.
+fn due_rules(book: &Book, runs: &[Run], found: &mut Vec<Finding>) -> Result<()> {
+    if book.ropery.start.is_none() {
+        return Ok(());
+    }
+    let mut late: Vec<(String, i64)> = Vec::new();
+    for slot in crate::schedule::schedule(book, runs, None)? {
+        let Some(days) = slot.late() else { continue };
+        for id in runs[slot.run].orders() {
+            match late.iter_mut().find(|l| l.0 == id) {
+                Some(l) => l.1 = l.1.max(days),
+                None => late.push((id.to_string(), days)),
+            }
+        }
+    }
+    for (id, days) in late {
+        found.push(Finding::new(
+            Severity::Warning,
+            Some(&id),
+            "due",
+            format!("it will be done {days} days after its due date"),
+        ));
+    }
+    Ok(())
+}
+
 /// Check a book, faults first.
 pub fn check(book: &Book) -> Result<Vec<Finding>> {
     let runs = plan::runs(book)?;
     let mut found = Vec::new();
     walk_rules(book, &runs, &mut found);
     design_rules(book, &mut found)?;
+    strength_rules(book, &mut found)?;
+    stock_rules(book, &runs, &mut found);
+    due_rules(book, &runs, &mut found)?;
     found.sort_by(|a, b| b.severity.cmp(&a.severity));
     Ok(found)
 }

@@ -111,10 +111,16 @@ fn cost_prices_every_order() {
 
 #[test]
 fn check_a_clean_book_and_a_faulty_one() {
-    let out = ok(&["check", &example("saltcote.toml")]);
-    assert!(out.contains("nothing to look at"), "{out}");
+    let (code, out) = run(&["check", &example("saltcote.toml")]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("SC-23  torque"), "{out}");
+    assert!(out.contains("0 faults, 1 warnings"), "{out}");
     let dir = std::env::temp_dir().join(format!("strandwright-check-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
+    let clean = dir.join("clean.toml");
+    std::fs::write(&clean, "[ropery]\nname = \"R\"\nwalk = \"300 m\"\n[[order]]\nid = \"C1\"\ncustomer = \"c\"\nfibre = \"hemp\"\nsize = \"16 mm\"\nlength = \"50 m\"\n").unwrap();
+    let out = ok(&["check", clean.to_str().unwrap()]);
+    assert!(out.contains("nothing to look at"), "{out}");
     let path = dir.join("bad.toml");
     std::fs::write(&path, "[ropery]\nname = \"R\"\nwalk = \"100 m\"\n[[order]]\nid = \"L1\"\ncustomer = \"c\"\nfibre = \"hemp\"\nsize = \"16 mm\"\nlength = \"200 m\"\n").unwrap();
     let (code, out) = run(&["check", path.to_str().unwrap()]);
