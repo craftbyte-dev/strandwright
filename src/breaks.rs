@@ -1,0 +1,207 @@
+//! Break tests: reading a test record and saying what it shows of a rope's strength.
+//!
+//! A sample of rope is pulled to breaking on the test bed, and where it broke matters as much
+//! as the load. A break in the free length between the grips is the rope's own strength; a
+//! break at a jaw was started by the grip and says the rope is at least that strong; a break
+//! in a splice is the strength of the termination, not of the rope. A record is a CSV file
+//! with a header naming the columns, each value written with its unit:
+//!
+//! ```text
+//! sample,gauge,load,place,stretch
+//! S1,1.5 m,38.2 kN,free,14%
+//! S2,1.5 m,36.9 kN,jaw,13%
+//! ```
+
+use crate::error::{Error, Result};
+use crate::units::{self, Dimension};
+
+/// Where a sample broke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// In the free length: the rope's own strength.
+    Free,
+    /// At a grip: the rope is at least this strong.
+    Jaw,
+    /// In a splice or other termination.
+    Splice,
+}
+
+impl Place {
+    /// Read a place.
+    pub fn parse(text: &str) -> Result<Place> {
+        match text.trim().to_ascii_lowercase().as_str() {
+            "free" | "free length" | "middle" => Ok(Place::Free),
+            "jaw" | "grip" | "clamp" => Ok(Place::Jaw),
+            "splice" | "eye" | "termination" | "end" => Ok(Place::Splice),
+            _ => Err(Error::Parse {
+                what: "where a sample broke (free, jaw or splice)",
+                text: text.to_string(),
+            }),
+        }
+    }
+
+    /// The name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Place::Free => "free",
+            Place::Jaw => "jaw",
+            Place::Splice => "splice",
+        }
+    }
+}
+
+/// One sample pulled to breaking.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Test {
+    pub sample: String,
+    /// Gauge length between the grips, m.
+    pub gauge: Option<f64>,
+    /// Breaking load, N.
+    pub load: f64,
+    pub place: Place,
+    /// Strain at break, as a fraction.
+    pub stretch: Option<f64>,
+}
+
+fn cell<'a>(row: &'a [&'a str], at: Option<usize>) -> Option<&'a str> {
+    at.and_then(|i| row.get(i))
+        .map(|c| c.trim())
+        .filter(|c| !c.is_empty())
+}
+
+/// Read a strain written as a percentage or as a length stretched over the gauge.
+fn strain(text: &str, gauge: Option<f64>) -> Result<f64> {
+    if let Some(p) = text.trim().strip_suffix('%') {
+        let v: f64 = p.trim().parse().map_err(|_| Error::Parse {
+            what: "a stretch",
+            text: text.to_string(),
+        })?;
+        return Ok(v / 100.0);
+    }
+    let l = units::read(Dimension::Length, text)?;
+    let g =
+        gauge.ok_or_else(|| Error::spec("a stretch given as a length needs the gauge length"))?;
+    Ok(l / g)
+}
+
+/// Read a test record from CSV text.
+pub fn parse(text: &str) -> Result<Vec<Test>> {
+    let mut lines = text
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty() && !l.trim_start().starts_with('#'));
+    let (_, header) = lines
+        .next()
+        .ok_or_else(|| Error::spec("the test record is empty"))?;
+    let names: Vec<String> = header
+        .split(',')
+        .map(|h| h.trim().to_ascii_lowercase())
+        .collect();
+    let col = |want: &[&str]| names.iter().position(|n| want.contains(&n.as_str()));
+    let load_at = col(&["load", "break", "breaking load"])
+        .ok_or_else(|| Error::spec("the test record has no load column"))?;
+    let (sample_at, gauge_at) = (col(&["sample", "id"]), col(&["gauge", "length"]));
+    let (place_at, stretch_at) = (
+        col(&["place", "where"]),
+        col(&["stretch", "elongation", "strain"]),
+    );
+    let mut out = Vec::new();
+    for (n, line) in lines {
+        let row: Vec<&str> = line.split(',').collect();
+        let at = |e: Error| Error::spec(format!("line {}: {e}", n + 1));
+        let load = units::read_positive(Dimension::Force, cell(&row, Some(load_at)).unwrap_or(""))
+            .map_err(at)?;
+        let gauge = cell(&row, gauge_at)
+            .map(|g| units::read_positive(Dimension::Length, g))
+            .transpose()
+            .map_err(at)?;
+        out.push(Test {
+            sample: cell(&row, sample_at)
+                .map_or_else(|| format!("{}", out.len() + 1), str::to_string),
+            gauge,
+            load,
+            place: cell(&row, place_at)
+                .map(Place::parse)
+                .transpose()
+                .map_err(at)?
+                .unwrap_or(Place::Free),
+            stretch: cell(&row, stretch_at)
+                .map(|s| strain(s, gauge))
+                .transpose()
+                .map_err(at)?,
+        });
+    }
+    if out.is_empty() {
+        return Err(Error::spec("the test record has no samples"));
+    }
+    Ok(out)
+}
+
+/// Read a test record from a file.
+pub fn read(path: &std::path::Path) -> Result<Vec<Test>> {
+    let text = std::fs::read_to_string(path).map_err(|e| Error::io(path, e))?;
+    parse(&text).map_err(|e| Error::io(path, e))
+}
+
+/// The plain statistics of a set of loads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Summary {
+    pub count: usize,
+    pub mean: f64,
+    /// Sample standard deviation; nought for a single value.
+    pub sd: f64,
+    pub least: f64,
+    pub most: f64,
+}
+
+impl Summary {
+    /// The statistics of some values; none for none.
+    pub fn of(values: &[f64]) -> Option<Summary> {
+        if values.is_empty() {
+            return None;
+        }
+        let n = values.len() as f64;
+        let mean = values.iter().sum::<f64>() / n;
+        let sd = if values.len() > 1 {
+            (values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
+        } else {
+            0.0
+        };
+        Some(Summary {
+            count: values.len(),
+            mean,
+            sd,
+            least: values.iter().copied().fold(f64::INFINITY, f64::min),
+            most: values.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+        })
+    }
+
+    /// The coefficient of variation: the spread as a share of the mean.
+    pub fn cv(&self) -> f64 {
+        self.sd / self.mean
+    }
+}
+
+/// The loads of the samples that broke at a place.
+pub fn loads_at(tests: &[Test], place: Place) -> Vec<f64> {
+    tests
+        .iter()
+        .filter(|t| t.place == place)
+        .map(|t| t.load)
+        .collect()
+}
+
+/// Samples more than three standard deviations from the mean of the free breaks, which are
+/// worth a second look at the test bed.
+pub fn outliers(tests: &[Test]) -> Vec<&Test> {
+    let Some(s) = Summary::of(&loads_at(tests, Place::Free)) else {
+        return Vec::new();
+    };
+    if s.sd == 0.0 {
+        return Vec::new();
+    }
+    tests
+        .iter()
+        .filter(|t| t.place == Place::Free && (t.load - s.mean).abs() > 3.0 * s.sd)
+        .collect()
+}
