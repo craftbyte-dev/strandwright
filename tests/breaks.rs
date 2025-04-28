@@ -91,3 +91,75 @@ fn places_read() {
     assert!(Place::parse("roof").is_err());
     assert_eq!(Place::Free.name(), "free");
 }
+
+use strandwright::breaks::Weibull;
+
+#[test]
+fn tolerance_factors_follow_the_table() {
+    assert_eq!(breaks::tolerance_factor(1), None);
+    assert!((breaks::tolerance_factor(5).unwrap() - 4.203).abs() < 1e-12);
+    assert!((breaks::tolerance_factor(30).unwrap() - 2.220).abs() < 1e-12);
+    let k11 = breaks::tolerance_factor(11).unwrap();
+    assert!(k11 < 2.911 && k11 > 2.736);
+    let big = breaks::tolerance_factor(1_000_000).unwrap();
+    assert!((big - 1.645).abs() < 0.01, "{big}");
+    let ks: Vec<f64> = (2..200)
+        .map(|n| breaks::tolerance_factor(n).unwrap())
+        .collect();
+    assert!(ks.windows(2).all(|w| w[1] <= w[0]));
+}
+
+#[test]
+fn characteristic_strength_sits_below_the_mean() {
+    let t = breaks::parse("load\n40 kN\n42 kN\n41 kN\n39 kN\n43 kN\n").unwrap();
+    let c = breaks::characteristic(&t).unwrap();
+    let s = Summary::of(&breaks::loads_at(&t, Place::Free)).unwrap();
+    assert!((c - (s.mean - 4.203 * s.sd)).abs() < 1e-6);
+    assert!(c < s.least);
+}
+
+#[test]
+fn jaw_breaks_make_up_a_short_sample() {
+    let t = breaks::parse("load,place\n40 kN,free\n41 kN,free\n39 kN,jaw\n").unwrap();
+    assert!(breaks::characteristic(&t).is_some());
+    let only = breaks::parse("load,place\n40 kN,splice\n").unwrap();
+    assert!(breaks::characteristic(&only).is_none());
+}
+
+#[test]
+fn weibull_recovers_a_known_distribution() {
+    // the loads at the median ranks of a Weibull of shape 20 and scale 40 kN
+    let (m, eta) = (20.0f64, 40_000.0f64);
+    let n = 12;
+    let loads: Vec<f64> = (1..=n)
+        .map(|i| {
+            let f = (i as f64 - 0.3) / (n as f64 + 0.4);
+            eta * (-(1.0f64 - f).ln()).powf(1.0 / m)
+        })
+        .collect();
+    let w = Weibull::fit(&loads).unwrap();
+    assert!((w.shape - m).abs() < 1e-6, "{w:?}");
+    assert!((w.scale - eta).abs() < 1e-3);
+    assert!((w.fit - 1.0).abs() < 1e-9);
+    assert!((w.share_below(w.quantile(0.01)) - 0.01).abs() < 1e-12);
+    assert!((w.share_below(eta) - (1.0 - (-1.0f64).exp())).abs() < 1e-12);
+}
+
+#[test]
+fn weibull_needs_spread() {
+    assert!(Weibull::fit(&[1.0, 2.0]).is_err());
+    assert!(Weibull::fit(&[5.0, 5.0, 5.0]).is_err());
+}
+
+#[test]
+fn a_verdict_against_a_minimum() {
+    let t = breaks::parse(RECORD).unwrap();
+    let pass = breaks::verdict(&t, 30_000.0);
+    assert!(pass.passes() && pass.short.is_empty());
+    let fail = breaks::verdict(&t, 37_000.0);
+    assert!(!fail.every_break);
+    assert_eq!(fail.short, vec!["S2"]);
+    assert!(!fail.passes());
+    // the splice break of 33.5 kN does not count against the rope
+    assert!(breaks::verdict(&t, 34_000.0).every_break);
+}

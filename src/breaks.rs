@@ -205,3 +205,136 @@ pub fn outliers(tests: &[Test]) -> Vec<&Test> {
         .filter(|t| t.place == Place::Free && (t.load - s.mean).abs() > 3.0 * s.sd)
         .collect()
 }
+
+/// One sided tolerance factors for a normal sample: the multiple of the standard deviation
+/// below the mean under which no more than one rope in twenty falls, with nineteen chances
+/// in twenty, by sample size.
+const TOLERANCE: [(usize, f64); 17] = [
+    (2, 26.26),
+    (3, 7.656),
+    (4, 5.144),
+    (5, 4.203),
+    (6, 3.708),
+    (7, 3.399),
+    (8, 3.187),
+    (9, 3.031),
+    (10, 2.911),
+    (12, 2.736),
+    (15, 2.566),
+    (20, 2.396),
+    (25, 2.292),
+    (30, 2.220),
+    (40, 2.125),
+    (50, 2.065),
+    (100, 1.927),
+];
+
+/// The tolerance factor for a sample of a size, interpolated in one over the root of the
+/// size and falling to 1.645 for an endless sample; none for fewer than two.
+pub fn tolerance_factor(n: usize) -> Option<f64> {
+    if n < 2 {
+        return None;
+    }
+    let x = |n: f64| 1.0 / n.sqrt();
+    let mut xs: Vec<f64> = vec![0.0];
+    let mut ks: Vec<f64> = vec![1.645];
+    for &(m, k) in TOLERANCE.iter().rev() {
+        xs.push(x(m as f64));
+        ks.push(k);
+    }
+    Some(crate::numeric::interpolate(&xs, &ks, x(n as f64)))
+}
+
+/// The characteristic strength of the free breaks: the mean less the tolerance factor times
+/// the standard deviation. Jaw breaks are counted in when there are too few free ones, since
+/// the rope was at least that strong.
+pub fn characteristic(tests: &[Test]) -> Option<f64> {
+    let mut loads = loads_at(tests, Place::Free);
+    if loads.len() < 3 {
+        loads.extend(loads_at(tests, Place::Jaw));
+    }
+    let s = Summary::of(&loads)?;
+    Some(s.mean - tolerance_factor(s.count)? * s.sd)
+}
+
+/// A two parameter Weibull distribution fitted to breaking loads.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Weibull {
+    /// The shape: how tightly the loads bunch; ropes run from 10 to 40.
+    pub shape: f64,
+    /// The scale: the load below which 63 per cent of ropes break, N.
+    pub scale: f64,
+    /// How well the line fits the ranked points, 0 to 1.
+    pub fit: f64,
+}
+
+impl Weibull {
+    /// Fit to loads by median rank regression; needs three loads that are not all the same.
+    pub fn fit(loads: &[f64]) -> Result<Weibull> {
+        if loads.len() < 3 {
+            return Err(Error::spec("a Weibull fit needs at least three breaks"));
+        }
+        let mut sorted = loads.to_vec();
+        sorted.sort_by(f64::total_cmp);
+        let n = sorted.len() as f64;
+        let xs: Vec<f64> = sorted.iter().map(|v| v.ln()).collect();
+        let ys: Vec<f64> = (1..=sorted.len())
+            .map(|i| {
+                let f = (i as f64 - 0.3) / (n + 0.4);
+                (-(1.0 - f).ln()).ln()
+            })
+            .collect();
+        let (slope, intercept, fit) = crate::numeric::fit_line(&xs, &ys)?;
+        if slope <= 0.0 {
+            return Err(Error::spec("the breaks give no Weibull fit"));
+        }
+        Ok(Weibull {
+            shape: slope,
+            scale: (-intercept / slope).exp(),
+            fit,
+        })
+    }
+
+    /// The load at which a share of ropes have broken.
+    pub fn quantile(&self, share: f64) -> f64 {
+        self.scale * (-(1.0 - share).ln()).powf(1.0 / self.shape)
+    }
+
+    /// The share of ropes that break below a load.
+    pub fn share_below(&self, load: f64) -> f64 {
+        1.0 - (-(load / self.scale).powf(self.shape)).exp()
+    }
+}
+
+/// How a test record measures up to a stated minimum breaking force.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Verdict {
+    /// Every free and jaw break reached the minimum.
+    pub every_break: bool,
+    /// The characteristic strength reached the minimum, if there is one.
+    pub characteristic: Option<bool>,
+    /// Samples that fell short, by name.
+    pub short: Vec<String>,
+}
+
+impl Verdict {
+    /// True when the rope meets its minimum on every count there is.
+    pub fn passes(&self) -> bool {
+        self.every_break && self.characteristic.unwrap_or(true)
+    }
+}
+
+/// Judge a record against a minimum breaking force in newtons. Splice breaks test the
+/// termination, so they are left out.
+pub fn verdict(tests: &[Test], minimum: f64) -> Verdict {
+    let short: Vec<String> = tests
+        .iter()
+        .filter(|t| t.place != Place::Splice && t.load < minimum)
+        .map(|t| t.sample.clone())
+        .collect();
+    Verdict {
+        every_break: short.is_empty(),
+        characteristic: characteristic(tests).map(|c| c >= minimum),
+        short,
+    }
+}
