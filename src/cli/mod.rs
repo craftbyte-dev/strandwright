@@ -72,6 +72,23 @@ enum Command {
         /// The order book, a TOML file
         book: std::path::PathBuf,
     },
+    /// What a record of break tests shows of a rope's strength; exits 3 when it falls short
+    Breaks {
+        /// The test record, a CSV file
+        record: std::path::PathBuf,
+        /// A minimum breaking force to judge the record against
+        #[arg(long)]
+        minimum: Option<String>,
+        /// The fibre of the rope tested, to judge it against its own figure
+        #[arg(long, requires = "size", conflicts_with = "minimum")]
+        fibre: Option<String>,
+        /// The size of the rope tested
+        #[arg(long)]
+        size: Option<String>,
+        /// hawser, shroud or cable
+        #[arg(long, default_value = "hawser")]
+        kind: String,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -389,6 +406,27 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Info { book } => info_command(&book, cli.imperial, out),
         Command::Plan { book } => plan_command(&book, cli.imperial, out),
         Command::Check { book } => check_command(&book, cli.imperial, out),
+        Command::Breaks {
+            record,
+            minimum,
+            fibre,
+            size,
+            kind,
+        } => {
+            let rope = match (fibre, size) {
+                (Some(fibre), Some(size)) => Some(RopeArgs {
+                    fibre,
+                    size,
+                    kind,
+                    hardness: "medium".to_string(),
+                    yarn: None,
+                    yarns: None,
+                    lay: None,
+                }),
+                _ => None,
+            };
+            breaks_command(&record, minimum.as_deref(), rope.as_ref(), sys, out)
+        }
         Command::Cost { book } => cost_command(&book, cli.imperial, out),
         Command::Schedule { book, from } => {
             schedule_command(&book, from.as_deref(), cli.imperial, out)

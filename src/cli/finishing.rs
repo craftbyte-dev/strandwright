@@ -220,3 +220,122 @@ holds {}, {} of rope
     }
     Ok(0)
 }
+
+pub(super) fn breaks_command(
+    path: &std::path::Path,
+    minimum: Option<&str>,
+    rope: Option<&RopeArgs>,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::breaks::{self, Place, Summary, Weibull};
+    let tests = breaks::read(path)?;
+    let f = Dimension::Force;
+    let mut t = Table::new(&["broke", "samples", "mean", "spread", "least", "most"]);
+    for place in [Place::Free, Place::Jaw, Place::Splice] {
+        if let Some(s) = Summary::of(&breaks::loads_at(&tests, place)) {
+            t.row(vec![
+                place.name().to_string(),
+                s.count.to_string(),
+                sys.show(f, s.mean),
+                percent(s.cv(), 1),
+                sys.show(f, s.least),
+                sys.show(f, s.most),
+            ]);
+        }
+    }
+    write_out(
+        out,
+        &format!("{} samples from {}\n\n", tests.len(), path.display()),
+    )?;
+    write_out(out, &t.render())?;
+    let mut rows = Vec::new();
+    if let Some(c) = breaks::characteristic(&tests) {
+        rows.push((
+            "characteristic",
+            format!(
+                "{} (one in twenty weaker, at 95% confidence)",
+                sys.show(f, c)
+            ),
+        ));
+    }
+    let free = breaks::loads_at(&tests, Place::Free);
+    if let Ok(w) = Weibull::fit(&free) {
+        rows.push((
+            "weibull",
+            format!(
+                "shape {}, scale {}, fit {}",
+                units::fixed(w.shape, 1),
+                sys.show(f, w.scale),
+                units::fixed(w.fit, 3)
+            ),
+        ));
+        rows.push((
+            "one in a hundred",
+            format!("breaks below {}", sys.show(f, w.quantile(0.01))),
+        ));
+    }
+    let stretches: Vec<f64> = tests.iter().filter_map(|t| t.stretch).collect();
+    if let Some(s) = Summary::of(&stretches) {
+        rows.push((
+            "stretch at break",
+            format!("{} on average", percent(s.mean, 1)),
+        ));
+    }
+    for o in breaks::outliers(&tests) {
+        rows.push((
+            "look again at",
+            format!("{}, {} is far from the rest", o.sample, sys.show(f, o.load)),
+        ));
+    }
+    let wanted = match (minimum, rope) {
+        (Some(m), _) => Some((
+            units::read_positive(f, m)?,
+            "the stated minimum".to_string(),
+        )),
+        (None, Some(a)) => {
+            let d = a.design()?;
+            let built = crate::strength::breaking_force(&d.rope)?.force;
+            let guide = crate::strength::guide(
+                d.rope.fibre,
+                d.rope.construction.kind,
+                d.geometry.diameter,
+            )?;
+            Some((
+                built.min(guide),
+                format!(
+                    "a {} {} {}",
+                    sys.size(d.geometry.diameter),
+                    d.rope.fibre.name,
+                    d.rope.construction.kind.name()
+                ),
+            ))
+        }
+        (None, None) => None,
+    };
+    let mut code = 0;
+    if let Some((min, what)) = wanted {
+        let v = breaks::verdict(&tests, min);
+        let text = if v.passes() {
+            format!("meets {} for {what}", sys.show(f, min))
+        } else {
+            code = 3;
+            let mut why = Vec::new();
+            if !v.every_break {
+                why.push(format!("{} broke below it", v.short.join(", ")));
+            }
+            if v.characteristic == Some(false) {
+                why.push("the characteristic strength is below it".to_string());
+            }
+            format!(
+                "falls short of {} for {what}: {}",
+                sys.show(f, min),
+                why.join("; ")
+            )
+        };
+        rows.push(("verdict", text));
+    }
+    write_out(out, "\n")?;
+    write_out(out, &table::pairs(&rows))?;
+    Ok(code)
+}

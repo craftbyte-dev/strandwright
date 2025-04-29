@@ -128,3 +128,50 @@ fn check_a_clean_book_and_a_faulty_one() {
     assert!(out.contains("fault"), "{out}");
     assert!(out.contains("1 faults, 0 warnings"), "{out}");
 }
+
+#[test]
+fn breaks_sums_up_a_record() {
+    let out = ok(&["breaks", &example("brackenholme-breaks.csv")]);
+    assert!(out.starts_with("12 samples"), "{out}");
+    assert!(out.lines().any(|l| l.starts_with("free ")), "{out}");
+    assert!(out.lines().any(|l| l.starts_with("jaw ")), "{out}");
+    assert!(out.lines().any(|l| l.starts_with("splice ")), "{out}");
+    assert!(out.contains("characteristic:"), "{out}");
+    assert!(out.contains("weibull:"), "{out}");
+    assert!(!out.contains("verdict"), "{out}");
+}
+
+#[test]
+fn breaks_judged_against_the_rope_or_a_minimum() {
+    // every break clears the rope's figure, but the spread puts the characteristic below it
+    let (code, out) = run(&[
+        "breaks",
+        &example("brackenholme-breaks.csv"),
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+    ]);
+    assert_eq!(code, 3, "{out}");
+    assert!(
+        out.contains("the characteristic strength is below it"),
+        "{out}"
+    );
+    assert!(!out.contains("broke below it"), "{out}");
+    let out = ok(&[
+        "breaks",
+        &example("brackenholme-breaks.csv"),
+        "--minimum",
+        "30 kN",
+    ]);
+    assert!(out.contains("meets 30.00 kN"), "{out}");
+    let (code, out) = run(&[
+        "breaks",
+        &example("brackenholme-breaks.csv"),
+        "--minimum",
+        "45 kN",
+    ]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("falls short of"), "{out}");
+    assert_eq!(run(&["breaks", "no-such.csv"]).0, 2);
+}

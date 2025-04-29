@@ -1,0 +1,14 @@
+# break tests of 24 mm manila hawser for order BH-101, test bed at Brackenholme
+sample,gauge,load,place,stretch
+BH101-01,1.5 m,38.6 kN,free,12.4%
+BH101-02,1.5 m,39.9 kN,free,13.3%
+BH101-03,1.5 m,40.1 kN,free,13.2%
+BH101-04,1.5 m,36.7 kN,jaw,13.7%
+BH101-05,1.5 m,39.2 kN,free,12.7%
+BH101-06,1.5 m,38.3 kN,free,12.3%
+BH101-07,1.5 m,43.2 kN,free,11.8%
+BH101-08,1.5 m,40.2 kN,free,12.6%
+BH101-09,1.5 m,38.3 kN,jaw,13.8%
+BH101-10,1.5 m,39.2 kN,free,11.6%
+BH101-11,1.5 m,36.1 kN,splice,12.8%
+BH101-12,1.5 m,43.9 kN,free,11.6%
