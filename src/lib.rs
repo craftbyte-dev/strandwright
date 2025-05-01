@@ -24,6 +24,7 @@ pub mod form;
 pub mod helix;
 pub mod hooks;
 pub mod knots;
+pub mod log;
 pub mod measure;
 pub mod numeric;
 pub mod packing;
