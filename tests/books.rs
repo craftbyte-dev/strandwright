@@ -175,3 +175,34 @@ fn breaks_judged_against_the_rope_or_a_minimum() {
     assert!(out.contains("falls short of"), "{out}");
     assert_eq!(run(&["breaks", "no-such.csv"]).0, 2);
 }
+
+#[test]
+fn log_lists_every_rope_and_flags_the_rotten_one() {
+    let (code, out) = run(&["log", &example("brackenholme-log.toml")]);
+    assert_eq!(code, 3, "{out}");
+    for id in ["SH-07", "FM-02", "UD-11", "KG-01"] {
+        assert!(out.contains(id), "{id}: {out}");
+    }
+    assert!(out.contains("rot in the yarns"), "{out}");
+    assert!(out.contains("never"), "{out}");
+    assert!(out.contains("1 ropes to cut up"), "{out}");
+}
+
+#[test]
+fn log_one_rope_with_its_history() {
+    let out = ok(&["log", &example("brackenholme-log.toml"), "--rope", "SH-07"]);
+    assert!(out.contains("Saltmarsh north quay"), "{out}");
+    assert!(out.contains("2024-04-08"), "{out}");
+    assert!(out.contains("fit a chafe sleeve"), "{out}");
+    let (code, out) = run(&["log", &example("brackenholme-log.toml"), "--rope", "FM-02"]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("rot. dark powdery heart"), "{out}");
+    assert_eq!(
+        run(&["log", &example("brackenholme-log.toml"), "--rope", "XX"]).0,
+        2
+    );
+    assert_eq!(
+        run(&["log", &example("brackenholme-log.toml"), "--on", "soon"]).0,
+        2
+    );
+}

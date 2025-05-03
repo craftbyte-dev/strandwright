@@ -89,6 +89,18 @@ enum Command {
         #[arg(long, default_value = "hawser")]
         kind: String,
     },
+    /// The ropes in service and their inspections: fit, to watch, or to cut up; exits 3 when
+    /// one should be cut up
+    Log {
+        /// The rope log, a TOML file
+        log: std::path::PathBuf,
+        /// Assess on this day rather than each rope's last inspection, as 2025-06-01
+        #[arg(long)]
+        on: Option<String>,
+        /// One rope in full, with its inspections
+        #[arg(long)]
+        rope: Option<String>,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -406,6 +418,9 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Info { book } => info_command(&book, cli.imperial, out),
         Command::Plan { book } => plan_command(&book, cli.imperial, out),
         Command::Check { book } => check_command(&book, cli.imperial, out),
+        Command::Log { log, on, rope } => {
+            log_command(&log, on.as_deref(), rope.as_deref(), sys, out)
+        }
         Command::Breaks {
             record,
             minimum,

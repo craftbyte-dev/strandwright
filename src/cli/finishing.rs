@@ -339,3 +339,131 @@ pub(super) fn breaks_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(code)
 }
+
+pub(super) fn log_command(
+    path: &std::path::Path,
+    on: Option<&str>,
+    rope: Option<&str>,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::{date::Date, log};
+    let ropes = log::read(path)?;
+    let on = on.map(Date::parse).transpose()?;
+    let day = |r: &log::InService| on.or(r.last_inspected()).unwrap_or(r.made);
+    if let Some(id) = rope {
+        let r = ropes
+            .iter()
+            .find(|r| r.id == id)
+            .ok_or_else(|| Error::spec(format!("no rope {id} in the log")))?;
+        let a = r.assess(day(r))?;
+        let f = Dimension::Force;
+        let rows = vec![
+            (
+                "rope",
+                format!(
+                    "{} {} {} {}",
+                    r.id,
+                    sys.size(r.spec.diameter),
+                    r.spec.fibre.name,
+                    r.spec.construction.kind.name()
+                ),
+            ),
+            (
+                "works",
+                format!("{} ({}, {})", r.place, r.use_.name, r.exposure.name()),
+            ),
+            (
+                "made",
+                format!(
+                    "{}, {} years before {}",
+                    r.made,
+                    units::fixed(a.years, 1),
+                    a.on
+                ),
+            ),
+            (
+                "strength",
+                format!(
+                    "{} new, {} now ({})",
+                    sys.show(f, a.new),
+                    sys.show(f, a.now),
+                    percent(a.share(), 0)
+                ),
+            ),
+            (
+                "verdict",
+                format!(
+                    "{}{}",
+                    a.verdict.word(),
+                    if a.reasons.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", a.reasons.join("; "))
+                    }
+                ),
+            ),
+        ];
+        write_out(out, &table::pairs(&rows))?;
+        if !r.inspections.is_empty() {
+            let mut t = Table::new(&["inspected", "wear", "broken", "note"]).text_columns(&[3]);
+            for i in &r.inspections {
+                let mut note = i.note.clone();
+                if i.rot {
+                    note = format!("rot. {note}");
+                }
+                if i.glazed {
+                    note = format!("glazed. {note}");
+                }
+                t.row(vec![
+                    i.date.to_string(),
+                    percent(i.wear, 0),
+                    i.broken.to_string(),
+                    note.trim().to_string(),
+                ]);
+            }
+            write_out(out, "\n")?;
+            write_out(out, &t.render())?;
+        }
+        return Ok(if a.verdict == log::Verdict::Discard {
+            3
+        } else {
+            0
+        });
+    }
+    let mut t = Table::new(&[
+        "rope",
+        "size",
+        "works",
+        "years",
+        "inspected",
+        "strength",
+        "verdict",
+        "why",
+    ])
+    .text_columns(&[1, 2, 6, 7]);
+    let mut discard = 0;
+    for r in &ropes {
+        let a = r.assess(day(r))?;
+        if a.verdict == log::Verdict::Discard {
+            discard += 1;
+        }
+        t.row(vec![
+            r.id.clone(),
+            format!("{} {}", sys.size(r.spec.diameter), r.spec.fibre.name),
+            r.place.clone(),
+            units::fixed(a.years, 1),
+            r.last_inspected()
+                .map_or("never".to_string(), |d| d.to_string()),
+            percent(a.share(), 0),
+            a.verdict.word().to_string(),
+            a.reasons.join("; "),
+        ]);
+    }
+    write_out(out, &t.render())?;
+    if discard > 0 {
+        write_out(out, &format!("\n{discard} ropes to cut up\n"))?;
+        return Ok(3);
+    }
+    Ok(0)
+}

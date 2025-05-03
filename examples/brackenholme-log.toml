@@ -1,0 +1,69 @@
+# Ropes Brackenholme Ropery has made and inspects each spring for its customers.
+
+[[rope]]
+id = "SH-07"
+fibre = "manila"
+size = "24 mm"
+made = "2023-04-03"
+use = "mooring"
+exposure = "outdoors"
+load = "4 kN"
+place = "Saltmarsh north quay, berth 2"
+
+[[rope.inspection]]
+date = "2024-04-08"
+wear = "2%"
+note = "light chafe where it crosses the quay edge"
+
+[[rope.inspection]]
+date = "2025-04-07"
+wear = "6%"
+broken = 3
+note = "chafe through the outer yarns at the quay edge; fit a chafe sleeve"
+
+[[rope]]
+id = "FM-02"
+fibre = "hemp"
+size = "3 in circ"
+kind = "shroud"
+hardness = "hard"
+made = "2016-05-16"
+use = "lifting"
+exposure = "sheltered"
+tarred = "half"
+load = "3 kN"
+place = "Furnace Mill, sack hoist"
+
+[[rope.inspection]]
+date = "2023-03-20"
+wear = "4%"
+
+[[rope.inspection]]
+date = "2025-03-24"
+wear = "5%"
+rot = true
+note = "dark powdery heart where it lies against the damp wall"
+
+[[rope]]
+id = "UD-11"
+fibre = "hemp"
+size = "20 mm"
+made = "2021-06-01"
+use = "towing"
+exposure = "outdoors"
+tarred = "full"
+place = "Upper Dale Canal, horse boat tow line"
+
+[[rope.inspection]]
+date = "2025-04-14"
+wear = "3%"
+broken = 1
+
+[[rope]]
+id = "KG-01"
+fibre = "sisal"
+size = "12 mm"
+made = "2024-09-02"
+use = "static"
+exposure = "outdoors"
+place = "Kettlewick Walled Garden, espalier wires"

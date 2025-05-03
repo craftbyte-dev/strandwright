@@ -34,6 +34,7 @@ struct RawRope {
     fibre: String,
     size: String,
     kind: Option<String>,
+    hardness: Option<String>,
     made: String,
     #[serde(rename = "use")]
     use_: Option<String>,
@@ -108,12 +109,15 @@ fn rope(r: RawRope) -> Result<InService> {
         .transpose()
         .map_err(tag)?
         .unwrap_or(Kind::Hawser);
-    let spec = Spec::new(
+    let mut spec = Spec::new(
         kind,
         fibre::named(&r.fibre).map_err(tag)?,
         units::size(&r.size).map_err(tag)?,
     )
     .map_err(tag)?;
+    if let Some(h) = &r.hardness {
+        spec.hardness = design::Hardness::parse(h).map_err(tag)?;
+    }
     let tar = r
         .tarred
         .as_deref()
