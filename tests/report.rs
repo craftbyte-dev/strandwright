@@ -1,0 +1,71 @@
+mod common;
+
+fn example(name: &str) -> String {
+    format!("{}/examples/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn the_report_has_every_section() {
+    let out = common::ok(&["report", &example("brackenholme.toml")]);
+    for heading in [
+        "# Brackenholme Ropery: order book",
+        "## Orders",
+        "## How each rope is made",
+        "## Runs of the walk",
+        "## Fibre",
+        "## Schedule",
+        "## Costs, in GBP",
+        "## Check",
+    ] {
+        assert!(out.contains(heading), "{heading}: {out}");
+    }
+    assert!(out.contains("### BH-102 for Furnace Mill Museum"), "{out}");
+    assert!(out.contains("yarn half tarred"), "{out}");
+    assert!(out.contains("ends: eye splice and back splice"), "{out}");
+    assert!(out.contains("warning BH-102"), "{out}");
+}
+
+#[test]
+fn tables_are_well_formed() {
+    let out = common::ok(&["report", &example("saltcote.toml")]);
+    for line in out.lines().filter(|l| l.starts_with('|')) {
+        assert!(line.ends_with('|'), "{line}");
+    }
+    let orders = out.split("## Orders").nth(1).unwrap();
+    let head = orders.lines().find(|l| l.starts_with('|')).unwrap();
+    let cols = head.matches('|').count();
+    for line in orders
+        .lines()
+        .skip_while(|l| !l.starts_with('|'))
+        .take_while(|l| l.starts_with('|'))
+    {
+        assert_eq!(line.matches('|').count(), cols, "{line}");
+    }
+}
+
+#[test]
+fn the_report_goes_to_a_file() {
+    let dir = std::env::temp_dir().join(format!("strandwright-report-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("book.md");
+    let out = common::ok(&[
+        "report",
+        &example("saltcote.toml"),
+        "--output",
+        path.to_str().unwrap(),
+    ]);
+    assert!(out.contains("report on 3 orders"), "{out}");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.starts_with("# Saltcote Cordage"));
+    let bad = dir.join("missing").join("x.md");
+    assert_eq!(
+        common::run(&[
+            "report",
+            &example("saltcote.toml"),
+            "--output",
+            bad.to_str().unwrap()
+        ])
+        .0,
+        2
+    );
+}

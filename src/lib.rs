@@ -29,6 +29,7 @@ pub mod measure;
 pub mod numeric;
 pub mod packing;
 pub mod plan;
+pub mod report;
 pub mod rope;
 pub mod schedule;
 pub mod select;

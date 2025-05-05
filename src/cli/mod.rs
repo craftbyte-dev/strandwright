@@ -101,6 +101,14 @@ enum Command {
         #[arg(long)]
         rope: Option<String>,
     },
+    /// Write a report on an order book in Markdown
+    Report {
+        /// The order book, a TOML file
+        book: std::path::PathBuf,
+        /// Write it to this file rather than the screen
+        #[arg(long)]
+        output: Option<std::path::PathBuf>,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -418,6 +426,9 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Info { book } => info_command(&book, cli.imperial, out),
         Command::Plan { book } => plan_command(&book, cli.imperial, out),
         Command::Check { book } => check_command(&book, cli.imperial, out),
+        Command::Report { book, output } => {
+            report_command(&book, output.as_deref(), cli.imperial, out)
+        }
         Command::Log { log, on, rope } => {
             log_command(&log, on.as_deref(), rope.as_deref(), sys, out)
         }

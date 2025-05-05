@@ -355,3 +355,28 @@ pub(super) fn check_command(
     )?;
     Ok(3)
 }
+
+pub(super) fn report_command(
+    path: &std::path::Path,
+    output: Option<&std::path::Path>,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let (b, sys) = open(path, imperial)?;
+    let text = crate::report::report(&b, sys)?;
+    match output {
+        Some(p) => {
+            std::fs::write(p, &text).map_err(|e| Error::io(p, e))?;
+            write_out(
+                out,
+                &format!(
+                    "report on {} orders written to {}\n",
+                    b.orders.len(),
+                    p.display()
+                ),
+            )?;
+        }
+        None => write_out(out, &text)?,
+    }
+    Ok(0)
+}
