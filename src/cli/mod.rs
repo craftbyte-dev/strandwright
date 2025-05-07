@@ -109,6 +109,11 @@ enum Command {
         #[arg(long)]
         output: Option<std::path::PathBuf>,
     },
+    /// Explain a word of the trade and how the sums treat it; the list of topics when alone
+    Explain {
+        /// The topic, as lay or fore-turn
+        topic: Option<String>,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -457,6 +462,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Schedule { book, from } => {
             schedule_command(&book, from.as_deref(), cli.imperial, out)
         }
+        Command::Explain { topic } => explain_command(topic.as_deref(), out),
         Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
         Command::Show { quantity } => show_command(&quantity, sys, out),
         Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),

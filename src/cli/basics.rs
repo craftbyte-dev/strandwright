@@ -47,3 +47,22 @@ pub(super) fn show_command(quantity: &str, sys: System, out: &mut dyn Write) -> 
     write_out(out, &text)?;
     Ok(0)
 }
+
+pub(super) fn explain_command(topic: Option<&str>, out: &mut dyn Write) -> Result<u8> {
+    match topic {
+        None => {
+            let mut t = Table::new(&["topic", "about"]).text_columns(&[1]);
+            for x in crate::topics::all() {
+                t.row(vec![x.name.to_string(), x.summary.to_string()]);
+            }
+            write_out(out, &t.render())?;
+            write_out(out, "\nexplain a topic with: strandwright explain lay\n")?;
+        }
+        Some(name) => {
+            let x = crate::topics::find(name)?;
+            write_out(out, &format!("{}: {}\n\n", x.name, x.summary))?;
+            write_out(out, &crate::topics::wrap(x.text, 88))?;
+        }
+    }
+    Ok(0)
+}

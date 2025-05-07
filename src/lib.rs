@@ -38,6 +38,7 @@ pub mod strength;
 pub mod svg;
 pub mod table;
 pub mod tar;
+pub mod topics;
 pub mod units;
 pub mod walk;
 pub mod winding;
