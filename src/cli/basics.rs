@@ -66,3 +66,33 @@ pub(super) fn explain_command(topic: Option<&str>, out: &mut dyn Write) -> Resul
     }
     Ok(0)
 }
+
+pub(super) fn new_command(
+    name: &str,
+    walk: &str,
+    fibre: &str,
+    currency: &str,
+    output: Option<&std::path::Path>,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let s = crate::template::Starter {
+        name: name.to_string(),
+        walk: units::read_positive(Dimension::Length, walk)?,
+        system: sys,
+        fibre: fibre.to_string(),
+        currency: currency.to_string(),
+    };
+    let text = crate::template::order_book(&s)?;
+    match output {
+        Some(p) => {
+            std::fs::write(p, &text).map_err(|e| Error::io(p, e))?;
+            write_out(
+                out,
+                &format!("an order book for {name} written to {}\n", p.display()),
+            )?;
+        }
+        None => write_out(out, &text)?,
+    }
+    Ok(0)
+}

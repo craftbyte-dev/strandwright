@@ -114,6 +114,24 @@ enum Command {
         /// The topic, as lay or fore-turn
         topic: Option<String>,
     },
+    /// Write a starting order book for a ropery, with a note on every field
+    New {
+        /// The ropery's name
+        #[arg(long)]
+        name: String,
+        /// The walk's length
+        #[arg(long, default_value = "300 m")]
+        walk: String,
+        /// The fibre of the first stock line and order
+        #[arg(long, default_value = "manila")]
+        fibre: String,
+        /// The currency prices are in
+        #[arg(long, default_value = "GBP")]
+        currency: String,
+        /// Write it to this file rather than the screen
+        #[arg(long)]
+        output: Option<std::path::PathBuf>,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -463,6 +481,13 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::New {
+            name,
+            walk,
+            fibre,
+            currency,
+            output,
+        } => new_command(&name, &walk, &fibre, &currency, output.as_deref(), sys, out),
         Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
         Command::Show { quantity } => show_command(&quantity, sys, out),
         Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),
