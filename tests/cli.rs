@@ -904,3 +904,43 @@ fn compare_the_size_each_fibre_needs() {
     assert_eq!(run(&["compare"]).0, 2);
     assert_eq!(run(&["compare", "--size", "24 mm", "--kind", "braid"]).0, 2);
 }
+
+#[test]
+fn list_names_its_catalogues() {
+    let out = ok(&["list"]);
+    for name in [
+        "constructions",
+        "hardness",
+        "uses",
+        "splices",
+        "tar",
+        "sizes",
+        "units",
+    ] {
+        assert!(out.lines().any(|l| l.starts_with(name)), "{name}: {out}");
+    }
+    assert_eq!(run(&["list", "colours"]).0, 2);
+}
+
+#[test]
+fn every_catalogue_lists() {
+    let out = ok(&["list", "constructions"]);
+    assert!(out.contains("cable") && out.contains("left"), "{out}");
+    let out = ok(&["list", "hardness"]);
+    assert!(out.contains("37 deg"), "{out}");
+    let out = ok(&["list", "splices"]);
+    assert!(
+        out.contains("3 tucks") && out.contains("5 tucks") && out.contains("6 tucks"),
+        "{out}"
+    );
+    let out = ok(&["list", "tar"]);
+    assert!(out.contains("18%"), "{out}");
+    let out = ok(&["list", "sizes"]);
+    assert!(out.starts_with("4.0 mm, 5.0 mm"), "{out}");
+    let out = ok(&["--imperial", "list", "sizes"]);
+    assert!(out.starts_with("0.50 in circ, 0.75 in circ"), "{out}");
+    let out = ok(&["list", "units"]);
+    assert!(out.contains("fathom") && out.contains("ft/lb"), "{out}");
+    let out = ok(&["list", "uses"]);
+    assert!(out.contains("people"), "{out}");
+}
