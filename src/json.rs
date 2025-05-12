@@ -1,0 +1,89 @@
+//! Designs and order books as JSON, for other programs to read. Every quantity is in the
+//! crate's own units, named in the key: metres, kilograms a metre, newtons, tex and degrees.
+
+use serde_json::{json, Value};
+
+use crate::book::Book;
+use crate::design::Design;
+use crate::error::Result;
+
+/// Round to a number of significant figures, so the JSON does not carry float noise.
+fn sig(v: f64, figures: i32) -> f64 {
+    if v == 0.0 || !v.is_finite() {
+        return v;
+    }
+    let scale = 10f64.powi(figures - 1 - v.abs().log10().floor() as i32);
+    (v * scale).round() / scale
+}
+
+/// A design as JSON.
+pub fn design(d: &Design) -> Result<Value> {
+    let r = &d.rope;
+    let g = &d.geometry;
+    let s = crate::strength::breaking_force(r)?;
+    let guide = crate::strength::guide(r.fibre, r.construction.kind, g.diameter)?;
+    let hands: Vec<&str> = r.construction.hands().iter().map(|h| h.letter()).collect();
+    Ok(json!({
+        "fibre": r.fibre.name,
+        "construction": r.construction.kind.name(),
+        "hands": hands,
+        "wanted_m": sig(d.wanted, 6),
+        "diameter_m": sig(g.diameter, 6),
+        "yarn": {
+            "tex": sig(r.yarn_tex, 6),
+            "twist_tpm": sig(g.yarn_twist, 5),
+            "angle_deg": sig(r.angles.yarn.to_degrees(), 4),
+        },
+        "strand": {
+            "yarns": r.yarns,
+            "diameter_m": sig(g.strand_diameter, 6),
+            "twist_tpm": sig(g.strand_twist, 5),
+            "angle_deg": sig(r.angles.strand.to_degrees(), 4),
+        },
+        "lay": {
+            "angle_deg": sig(r.angles.lay.to_degrees(), 4),
+            "length_m": sig(g.lay_length, 5),
+        },
+        "heart_m": g.heart.map(|h| sig(h, 5)),
+        "cable": g.cable.map(|c| json!({"lay_m": sig(c.lay, 5), "diameter_m": sig(c.diameter, 6)})),
+        "mass_kg_per_m": sig(g.mass, 5),
+        "breaking_n": sig(s.force.min(guide), 5),
+        "built_up_n": sig(s.force, 5),
+        "guide_n": sig(guide, 5),
+    }))
+}
+
+/// An order book as JSON: the ropery and each order with its design.
+pub fn book(b: &Book) -> Result<Value> {
+    let r = &b.ropery;
+    let mut orders = Vec::new();
+    for o in &b.orders {
+        let ends: Vec<&str> = o.ends.iter().map(|k| k.name()).collect();
+        orders.push(json!({
+            "id": o.id,
+            "customer": o.customer,
+            "length_m": sig(o.length, 6),
+            "count": o.count,
+            "due": o.due.map(|d| d.to_string()),
+            "tarred": o.tar.map(|t| t.name()),
+            "ends": ends,
+            "design": design(&o.design()?)?,
+        }));
+    }
+    let stock: Vec<Value> = b
+        .stock
+        .iter()
+        .map(|s| json!({"fibre": s.fibre.name, "held_kg": sig(s.held, 6), "price": s.price}))
+        .collect();
+    Ok(json!({
+        "ropery": {
+            "name": r.name,
+            "walk_m": sig(r.walk.length, 6),
+            "crew": r.crew,
+            "currency": r.currency,
+            "start": r.start.map(|d| d.to_string()),
+        },
+        "stock": stock,
+        "orders": orders,
+    }))
+}

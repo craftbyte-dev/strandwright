@@ -48,6 +48,9 @@ enum Command {
     Info {
         /// The order book, a TOML file
         book: std::path::PathBuf,
+        /// Print the book and every order's design as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Plan the walk: the runs each order's ropes are laid in, and the fibre the book needs
     Plan {
@@ -185,7 +188,13 @@ enum Command {
         strands: usize,
     },
     /// Set up a rope for an order: yarns, twists and lay, and what the rope will weigh
-    Design(RopeArgs),
+    Design {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// Print the design as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// The rope a walk makes, or the walk a rope needs, and the yarn and fibre it takes
     Walk {
         #[command(flatten)]
@@ -451,7 +460,18 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         System::Metric
     };
     match cli.command {
-        Command::Info { book } => info_command(&book, cli.imperial, out),
+        Command::Info { book, json: true } => {
+            let v = crate::json::book(&crate::book::read(&book)?)?;
+            write_out(
+                out,
+                &format!(
+                    "{}\n",
+                    serde_json::to_string_pretty(&v).expect("a JSON value prints")
+                ),
+            )?;
+            Ok(0)
+        }
+        Command::Info { book, json: false } => info_command(&book, cli.imperial, out),
         Command::Plan { book } => plan_command(&book, cli.imperial, out),
         Command::Check { book } => check_command(&book, cli.imperial, out),
         Command::Report { book, output } => {
@@ -509,7 +529,18 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             let count = lays.zip(over.as_deref());
             measure_command(&size, lay.as_deref(), count, strands, sys, out)
         }
-        Command::Design(a) => design_command(&a, sys, out),
+        Command::Design { rope, json: true } => {
+            let v = crate::json::design(&rope.design()?)?;
+            write_out(
+                out,
+                &format!(
+                    "{}\n",
+                    serde_json::to_string_pretty(&v).expect("a JSON value prints")
+                ),
+            )?;
+            Ok(0)
+        }
+        Command::Design { rope, json: false } => design_command(&rope, sys, out),
         Command::Walk {
             rope,
             walk,

@@ -23,6 +23,7 @@ pub mod fibre;
 pub mod form;
 pub mod helix;
 pub mod hooks;
+pub mod json;
 pub mod knots;
 pub mod log;
 pub mod measure;
