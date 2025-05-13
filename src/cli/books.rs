@@ -129,6 +129,7 @@ pub(super) fn make_text(d: &crate::design::Design, sys: System) -> String {
 
 pub(super) fn plan_command(
     path: &std::path::Path,
+    csv: Option<&std::path::Path>,
     imperial: bool,
     out: &mut dyn Write,
 ) -> Result<u8> {
@@ -170,6 +171,39 @@ pub(super) fn plan_command(
         ),
     )?;
     write_out(out, &t.render())?;
+    if let Some(p) = csv {
+        let rows: Vec<Vec<String>> = runs
+            .iter()
+            .enumerate()
+            .flat_map(|(i, run)| {
+                run.pieces.iter().map(move |pc| {
+                    vec![
+                        (i + 1).to_string(),
+                        pc.order.clone(),
+                        pc.number.to_string(),
+                        run.design.rope.fibre.name.to_string(),
+                        format!("{:.4}", run.design.geometry.diameter),
+                        format!("{:.3}", pc.cut),
+                        format!("{:.3}", run.drawn),
+                    ]
+                })
+            })
+            .collect();
+        crate::csv::save(
+            p,
+            &[
+                "run",
+                "order",
+                "rope",
+                "fibre",
+                "diameter_m",
+                "cut_m",
+                "drawn_m",
+            ],
+            &rows,
+        )?;
+        write_out(out, &format!("\nruns written to {}\n", p.display()))?;
+    }
     let m = Dimension::Mass;
     let mut n = Table::new(&["fibre", "yarn", "fibre", "held", "to buy"]);
     for need in plan::needs(&b, &runs) {
@@ -200,6 +234,7 @@ pub(super) fn plan_command(
 pub(super) fn schedule_command(
     path: &std::path::Path,
     from: Option<&str>,
+    csv: Option<&std::path::Path>,
     imperial: bool,
     out: &mut dyn Write,
 ) -> Result<u8> {
@@ -235,6 +270,41 @@ pub(super) fn schedule_command(
         ]);
     }
     write_out(out, &t.render())?;
+    if let Some(p) = csv {
+        let rows: Vec<Vec<String>> = slots
+            .iter()
+            .map(|s| {
+                vec![
+                    (s.run + 1).to_string(),
+                    runs[s.run].orders().join(" "),
+                    format!("{:.2}", s.work.spinning),
+                    format!("{:.2}", s.work.drawing),
+                    format!("{:.2}", s.work.laying),
+                    format!("{:.2}", s.work.finishing),
+                    s.start_date.to_string(),
+                    s.end_date.to_string(),
+                    s.due.map_or(String::new(), |d| d.to_string()),
+                    s.late().map_or(String::new(), |d| d.to_string()),
+                ]
+            })
+            .collect();
+        crate::csv::save(
+            p,
+            &[
+                "run",
+                "orders",
+                "spinning_h",
+                "drawing_h",
+                "laying_h",
+                "finishing_h",
+                "starts",
+                "done",
+                "due",
+                "days_late",
+            ],
+            &rows,
+        )?;
+    }
     let walk: f64 = slots.iter().map(|s| s.work.walk()).sum();
     let last = slots.iter().map(|s| s.end_date).max();
     write_out(

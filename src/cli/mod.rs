@@ -56,6 +56,9 @@ enum Command {
     Plan {
         /// The order book, a TOML file
         book: std::path::PathBuf,
+        /// Also write the runs to this CSV file, lengths in metres
+        #[arg(long)]
+        csv: Option<std::path::PathBuf>,
     },
     /// When each run is spun, laid and finished, and which orders will be late
     Schedule {
@@ -64,6 +67,9 @@ enum Command {
         /// Start on this day rather than the book's start, as 2025-05-05
         #[arg(long)]
         from: Option<String>,
+        /// Also write the schedule to this CSV file, hours as numbers
+        #[arg(long)]
+        csv: Option<std::path::PathBuf>,
     },
     /// What each order costs to make and what to charge for it
     Cost {
@@ -472,7 +478,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             Ok(0)
         }
         Command::Info { book, json: false } => info_command(&book, cli.imperial, out),
-        Command::Plan { book } => plan_command(&book, cli.imperial, out),
+        Command::Plan { book, csv } => plan_command(&book, csv.as_deref(), cli.imperial, out),
         Command::Check { book } => check_command(&book, cli.imperial, out),
         Command::Report { book, output } => {
             report_command(&book, output.as_deref(), cli.imperial, out)
@@ -502,8 +508,8 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             breaks_command(&record, minimum.as_deref(), rope.as_ref(), sys, out)
         }
         Command::Cost { book } => cost_command(&book, cli.imperial, out),
-        Command::Schedule { book, from } => {
-            schedule_command(&book, from.as_deref(), cli.imperial, out)
+        Command::Schedule { book, from, csv } => {
+            schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
         Command::List { what } => list_command(what.as_deref(), sys, out),
