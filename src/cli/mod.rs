@@ -146,6 +146,8 @@ enum Command {
         /// The catalogue; the lists there are when left out
         what: Option<String>,
     },
+    /// A worked example of every command, to copy
+    Examples,
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -393,6 +395,82 @@ impl RopeArgs {
     }
 }
 
+/// A worked example of every command, by the command's name. The examples run from the
+/// crate's root, read the files in `examples/` and write drawings into `drawings/`.
+pub const EXAMPLES: &[(&str, &str)] = &[
+    ("info", "info examples/brackenholme.toml"),
+    ("plan", "plan examples/brackenholme.toml"),
+    ("schedule", "schedule examples/brackenholme.toml"),
+    ("cost", "cost examples/saltcote.toml"),
+    ("check", "check examples/brackenholme.toml"),
+    ("breaks", "breaks examples/brackenholme-breaks.csv --fibre manila --size \"24 mm\""),
+    ("log", "log examples/brackenholme-log.toml"),
+    ("report", "report examples/saltcote.toml"),
+    ("convert", "convert \"120 fathom\" m"),
+    ("show", "show \"3 in circ\""),
+    ("fibres", "fibres --sort strength"),
+    ("fibre", "fibre manila"),
+    ("yarn", "yarn --fibre hemp --count \"300 ft/lb\" --curve"),
+    ("measure", "measure --size \"3 in circ\" --lays 10 --over \"28 in\""),
+    ("design", "design --fibre manila --size \"24 mm\""),
+    ("walk", "walk --fibre hemp --size \"24 mm\" --walk \"1000 ft\""),
+    ("hooks", "hooks --fibre manila --size \"24 mm\" --length \"120 fathom\""),
+    ("strength", "strength --fibre manila --size \"24 mm\" --end \"eye splice\" --use lifting"),
+    ("knots", "knots"),
+    ("stretch", "stretch --fibre nylon --size \"16 mm\" --length \"20 m\" --drop \"80 kg\" --fall \"2 m\""),
+    ("splice", "splice --fibre manila --size \"24 mm\" --ends eye,back --eye \"300 mm\" --finished \"10 m\""),
+    ("coil", "coil --fibre manila --size \"24 mm\""),
+    ("reel", "reel --fibre polyester --size \"16 mm\" --flange \"1 m\" --barrel \"400 mm\" --width \"600 mm\""),
+    ("tar", "tar --fibre hemp --size \"20 mm\" --length \"60 m\" --level full"),
+    ("braid", "braid --fibre polyester --size \"24 mm\" --strands 8"),
+    ("compare", "compare --size \"24 mm\""),
+    ("draw", "draw --fibre manila --size \"24 mm\" --view side --svg drawings/side.svg"),
+    ("size", "size --fibre manila --load \"5 kN\" --use lifting --end \"eye splice\""),
+    ("explain", "explain after-turn"),
+    ("list", "list splices"),
+    ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
+    ("examples", "examples"),
+];
+
+/// Split an example into its words, honouring double quotes.
+pub fn words(example: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let mut quoted = false;
+    let mut any = false;
+    for c in example.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                any = true;
+            }
+            ' ' if !quoted => {
+                if any {
+                    out.push(std::mem::take(&mut word));
+                    any = false;
+                }
+            }
+            _ => {
+                word.push(c);
+                any = true;
+            }
+        }
+    }
+    if any {
+        out.push(word);
+    }
+    out
+}
+
+/// The names of every command, as the parser knows them.
+pub fn command_names() -> Vec<String> {
+    use clap::CommandFactory;
+    Cli::command()
+        .get_subcommands()
+        .map(|c| c.get_name().to_string())
+        .collect()
+}
+
 /// Write text to the output, turning a failed write into an error.
 pub(crate) fn write_out(out: &mut dyn Write, text: &str) -> Result<()> {
     out.write_all(text.as_bytes())
@@ -512,6 +590,14 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Examples => {
+            let mut t = Table::new(&["command", "example"]).text_columns(&[1]);
+            for (name, args) in EXAMPLES {
+                t.row(vec![name.to_string(), format!("strandwright {args}")]);
+            }
+            write_out(out, &t.render())?;
+            Ok(0)
+        }
         Command::List { what } => list_command(what.as_deref(), sys, out),
         Command::New {
             name,
