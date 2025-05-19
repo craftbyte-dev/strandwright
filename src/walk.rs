@@ -19,6 +19,9 @@ pub fn spinning_waste(rope: &Rope) -> f64 {
     }
 }
 
+/// The longest walk the crate accepts, m: five times the longest ever built.
+pub const LONGEST: f64 = 2000.0;
+
 /// A ropewalk.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Walk {
@@ -39,6 +42,11 @@ impl Walk {
     pub fn with_waste(length: f64, end_waste: f64) -> Result<Walk> {
         positive("a walk length", length)?;
         not_negative("the waste at each end", end_waste)?;
+        if length > LONGEST {
+            return Err(Error::range(format!(
+                "a walk of {length:.0} m is longer than any ropewalk ever built; the longest ran about 400 m"
+            )));
+        }
         if 2.0 * end_waste >= length {
             return Err(Error::range("the waste at the ends takes the whole walk"));
         }

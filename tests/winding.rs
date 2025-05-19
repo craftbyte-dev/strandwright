@@ -62,3 +62,10 @@ fn bad_reels_are_refused() {
     let tight = Reel::new(0.45, 0.4, 0.5).unwrap();
     assert!(tight.layers(0.02).unwrap().is_empty());
 }
+
+#[test]
+fn a_reel_bigger_than_a_cable_drum_is_refused() {
+    assert!(Reel::new(1e11, 0.4, 0.5).is_err());
+    assert!(Reel::new(1.0, 0.4, 50.0).is_err());
+    assert!(Reel::new(10.0, 0.4, 0.5).is_ok());
+}

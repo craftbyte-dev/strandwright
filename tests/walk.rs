@@ -80,3 +80,10 @@ fn filament_wastes_less_in_spinning() {
     assert_eq!(walk::spinning_waste(&rope(Kind::Hawser, "polyester")), 0.02);
     assert_eq!(walk::spinning_waste(&rope(Kind::Hawser, "sisal")), 0.10);
 }
+
+#[test]
+fn a_walk_longer_than_any_ever_built_is_refused() {
+    assert!(Walk::new(1e11).is_err());
+    assert!(Walk::new(2500.0).is_err());
+    assert!(Walk::new(400.0).is_ok());
+}

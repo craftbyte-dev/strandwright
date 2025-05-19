@@ -113,9 +113,10 @@ impl Slot {
 
 /// The date an hour of work from the start falls on, counting only working days.
 pub fn date_at(ropery: &Ropery, start: Date, hours: f64) -> Date {
-    let whole = (hours / ropery.hours - 1e-9).floor().max(0.0) as i64;
-    let mut d = start.working_day();
-    for _ in 0..whole {
+    let whole = (hours / ropery.hours - 1e-9).floor().clamp(0.0, 1e7) as i64;
+    // whole weeks first, five working days to seven of the calendar, then day by day
+    let mut d = start.working_day().add_days(whole / 5 * 7);
+    for _ in 0..whole % 5 {
         d = d.add_days(1).working_day();
     }
     d

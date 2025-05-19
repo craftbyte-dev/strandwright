@@ -14,6 +14,8 @@ use crate::error::{positive, Error, Result};
 pub const COIL_FILL: f64 = 0.75;
 /// Rope diameters left clear below a reel's flange rim.
 pub const FREEBOARD: f64 = 2.0;
+/// The largest reel, flange or width, in metres.
+pub const LARGEST_REEL: f64 = 10.0;
 
 /// A coil of rope wound round a former.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,6 +82,11 @@ impl Reel {
             return Err(Error::range(
                 "a reel's barrel must be smaller than its flanges",
             ));
+        }
+        if flange > LARGEST_REEL || width > LARGEST_REEL {
+            return Err(Error::range(format!(
+                "a reel more than {LARGEST_REEL:.0} m across is bigger than any cable drum"
+            )));
         }
         Ok(Reel {
             flange,

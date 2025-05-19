@@ -104,3 +104,19 @@ fn synthetic_splices_take_longer() {
             > schedule::splice_minutes(splice::Kind::Short, m)
     );
 }
+
+#[test]
+fn working_days_count_by_the_week() {
+    let b = example("brackenholme.toml");
+    let r = &b.ropery;
+    let mon = Date::new(2025, 5, 5).unwrap();
+    // step by step and by whole weeks must agree, for every count of days up to a quarter
+    let mut stepped = mon;
+    for days in 0..70 {
+        let hours = days as f64 * r.hours + 0.5;
+        assert_eq!(schedule::date_at(r, mon, hours), stepped, "{days} days");
+        stepped = stepped.add_days(1).working_day();
+    }
+    let far = schedule::date_at(r, mon, 1e12);
+    assert!(far.year > 2025);
+}
