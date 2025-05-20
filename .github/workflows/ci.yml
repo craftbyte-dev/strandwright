@@ -1,0 +1,144 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST_BACKTRACE: 1
+
+jobs:
+  lint:
+    name: rustfmt and clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - name: unit tests belong in tests/
+        run: |
+          if grep -rn '#\[cfg(test)\]' src; then exit 1; fi
+
+  test:
+    name: tests on ${{ matrix.os }} rust ${{ matrix.rust }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-latest]
+        rust: [1.84.1]
+        include:
+          - os: ubuntu-24.04
+            rust: 1.85.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+      - run: cargo build --locked --all-targets
+      - run: cargo test --locked --no-fail-fast
+
+  coverage:
+    name: coverage
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - run: cargo llvm-cov --locked --summary-only --fail-under-lines 90
+
+  examples:
+    name: the examples through the command line
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+      - run: cargo build --locked --release
+      - name: every example book, record and log
+        # 0 is an answer and 3 an answer with something to look at; anything else fails
+        run: |
+          sw=./target/release/strandwright
+          expect() {
+            want=$1; shift
+            set +e; "$@" > /dev/null; got=$?; set -e
+            if [ "$got" -ne "$want" ]; then echo "exit $got from $*, wanted $want"; exit 1; fi
+          }
+          mkdir -p drawings
+          for book in examples/brackenholme.toml examples/saltcote.toml; do
+            name=$(basename "$book" .toml)
+            expect 0 $sw info "$book"
+            expect 0 $sw info "$book" --json
+            expect 0 $sw plan "$book" --csv "drawings/$name-runs.csv"
+            expect 0 $sw schedule "$book" --csv "drawings/$name-schedule.csv"
+            expect 0 $sw cost "$book"
+            expect 3 $sw check "$book"
+            expect 0 $sw report "$book" --output "drawings/$name.md"
+          done
+          expect 3 $sw schedule examples/saltcote.toml --from 2025-08-04
+          expect 0 $sw breaks examples/brackenholme-breaks.csv
+          expect 3 $sw breaks examples/brackenholme-breaks.csv --fibre manila --size "24 mm"
+          expect 0 $sw breaks examples/brackenholme-breaks.csv --minimum "30 kN"
+          expect 3 $sw log examples/brackenholme-log.toml
+          expect 0 $sw log examples/brackenholme-log.toml --rope SH-07
+          expect 3 $sw log examples/brackenholme-log.toml --rope FM-02
+          expect 2 $sw info examples/no-such-book.toml
+      - name: the calculators
+        run: |
+          sw=./target/release/strandwright
+          $sw convert "120 fathom" m
+          $sw convert "3600 dtex" all
+          $sw --imperial show "24 mm"
+          $sw fibres --sort strength
+          $sw fibre abaca
+          $sw yarn --fibre hemp --count "300 ft/lb" --curve
+          $sw measure --size "3 in circ" --lays 10 --over "28 in"
+          $sw design --fibre manila --size "24 mm"
+          $sw design --fibre manila --size "60 mm" --kind cable --json
+          $sw --imperial design --fibre hemp --size "3 in circ" --kind shroud --hardness hard
+          $sw walk --fibre hemp --size "24 mm" --walk "1000 ft"
+          $sw hooks --fibre manila --size "24 mm" --length "120 fathom" --ratio 4
+          $sw strength --fibre hemp --size "3 in circ" --tarred --years 4 --exposure outdoors --end bowline
+          $sw stretch --fibre nylon --size "16 mm" --drop "80 kg" --fall "2 m" --svg drawings/stretch.svg
+          $sw size --fibre manila --load "5 kN" --use lifting --end "eye splice"
+          $sw compare --load "10 kN" --use lifting
+          $sw splice --fibre polyester --size "16 mm" --ends eye,eye --thimble "40 mm" --finished "6 m"
+          $sw coil --fibre manila --size "24 mm"
+          $sw reel --fibre polyester --size "16 mm" --flange "1 m" --barrel "400 mm" --width "600 mm" --length "500 m"
+          $sw tar --fibre hemp --size "20 mm" --length "60 m" --level full
+          $sw braid --fibre polyester --size "24 mm" --strands 8
+          $sw draw --fibre manila --size "24 mm" --svg drawings/section.svg
+          $sw draw --fibre manila --size "60 mm" --kind cable --svg drawings/cable.svg
+          $sw draw --fibre manila --size "24 mm" --view side --svg drawings/side.svg
+          $sw draw --fibre manila --size "24 mm" --view plate --svg drawings/plate.svg
+          $sw new --name "Lower Walk" --output drawings/new-book.toml
+          $sw check drawings/new-book.toml || [ $? -eq 3 ]
+          $sw knots
+          $sw list splices
+          $sw explain after-turn
+          $sw examples
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drawings
+          path: drawings/
