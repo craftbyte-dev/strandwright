@@ -467,3 +467,54 @@ pub(super) fn log_command(
     }
     Ok(0)
 }
+
+pub(super) fn grommet_command(
+    a: &RopeArgs,
+    inside: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let g = &d.geometry;
+    let l = Dimension::Length;
+    let r = crate::grommet::grommet(g, units::read_positive(l, inside)?)?;
+    let built = crate::strength::breaking_force(&d.rope)?.force;
+    let breaking = built.min(crate::strength::guide(
+        d.rope.fibre,
+        d.rope.construction.kind,
+        g.diameter,
+    )?);
+    let rows = vec![
+        (
+            "grommet",
+            format!(
+                "{} inside, laid from {} {} {}",
+                sys.show(l, r.inside),
+                sys.size(g.diameter),
+                d.rope.fibre.name,
+                d.rope.construction.kind.name()
+            ),
+        ),
+        (
+            "round",
+            format!("{} along the rope's centre", sys.show(l, r.round)),
+        ),
+        (
+            "strand",
+            format!("{}, three times round and two tails", sys.show(l, r.strand)),
+        ),
+        (
+            "cut",
+            format!("{} of rope to unlay the strand from", sys.show(l, r.rope)),
+        ),
+        (
+            "breaks at",
+            format!(
+                "{}, two parts less the join",
+                sys.show(Dimension::Force, r.breaking_force(breaking))
+            ),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}

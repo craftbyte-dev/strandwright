@@ -148,6 +148,14 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// The strand and rope a grommet takes, and what the ring will hold
+    Grommet {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The ring's inside diameter
+        #[arg(long)]
+        inside: String,
+    },
     /// Convert a quantity into another unit, as in: convert "120 fathom" m; or into every unit
     /// of its kind with: convert "3600 dtex" all
     Convert {
@@ -430,6 +438,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("grommet", "grommet --fibre manila --size \"16 mm\" --inside \"200 mm\""),
 ];
 
 /// Split an example into its words, honouring double quotes.
@@ -590,6 +599,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Grommet { rope, inside } => grommet_command(&rope, &inside, sys, out),
         Command::Examples => {
             let mut t = Table::new(&["command", "example"]).text_columns(&[1]);
             for (name, args) in EXAMPLES {

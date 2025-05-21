@@ -141,6 +141,7 @@ warning  SC-23  torque  a laid rope unlays under a hanging load (torque 0.101); 
 | `knots` | knots and splices and the strength they keep |
 | `braid` | a braided or plaited rope beside a laid one |
 | `splice` | the tucks and rope a splice takes, the length to cut |
+| `grommet` | the strand a grommet takes and what the ring holds |
 | `coil` | the coil a length makes |
 | `reel` | what a reel holds, layer by layer |
 | `info` | summarise a book |
