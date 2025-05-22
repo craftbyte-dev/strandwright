@@ -148,6 +148,23 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// The worming, parcelling and serving a length takes, and the twine for a whipping
+    Serve {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The length to serve
+        #[arg(long)]
+        length: String,
+        /// The parcelling strip's width
+        #[arg(long, default_value = "50 mm")]
+        strip: String,
+        /// The marline's diameter
+        #[arg(long, default_value = "3 mm")]
+        marline: String,
+        /// The whipping twine's diameter
+        #[arg(long, default_value = "1.5 mm")]
+        twine: String,
+    },
     /// The strand and rope a grommet takes, and what the ring will hold
     Grommet {
         #[command(flatten)]
@@ -438,6 +455,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("serve", "serve --fibre hemp --size \"24 mm\" --length \"2 m\""),
     ("grommet", "grommet --fibre manila --size \"16 mm\" --inside \"200 mm\""),
 ];
 
@@ -599,6 +617,13 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Serve {
+            rope,
+            length,
+            strip,
+            marline,
+            twine,
+        } => serve_command(&rope, &length, &strip, &marline, &twine, sys, out),
         Command::Grommet { rope, inside } => grommet_command(&rope, &inside, sys, out),
         Command::Examples => {
             let mut t = Table::new(&["command", "example"]).text_columns(&[1]);

@@ -518,3 +518,67 @@ pub(super) fn grommet_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(0)
 }
+
+pub(super) fn serve_command(
+    a: &RopeArgs,
+    length: &str,
+    strip: &str,
+    marline: &str,
+    twine: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let g = &d.geometry;
+    let l = Dimension::Length;
+    let strands = d.rope.construction.kind.strands();
+    let s = crate::serving::serve(
+        units::read_positive(l, length)?,
+        g.diameter,
+        strands,
+        g.lay_take_up,
+        units::read_positive(l, strip)?,
+        units::read_positive(l, marline)?,
+    )?;
+    let whip = crate::serving::whipping(g.diameter, units::read_positive(l, twine)?)?;
+    let rows = vec![
+        (
+            "rope",
+            format!(
+                "{} of {} {} {}",
+                sys.show(l, s.length),
+                sys.size(g.diameter),
+                d.rope.fibre.name,
+                d.rope.construction.kind.name()
+            ),
+        ),
+        (
+            "worming",
+            format!(
+                "{} of small stuff, one in each of the {strands} lays",
+                sys.show(l, s.worming)
+            ),
+        ),
+        (
+            "parcelling",
+            format!(
+                "{} of strip, half lapped with the lay",
+                sys.show(l, s.parcelling)
+            ),
+        ),
+        (
+            "serving",
+            format!(
+                "{} of marline, {} turns against the lay",
+                sys.show(l, s.marline),
+                units::fixed(s.turns, 0)
+            ),
+        ),
+        (
+            "whipping",
+            format!("{} of twine for each end", sys.show(l, whip)),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
