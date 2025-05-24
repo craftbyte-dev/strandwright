@@ -129,6 +129,7 @@ warning  SC-23  torque  a laid rope unlays under a hanging load (torque 0.101); 
 | `fibre` | one fibre in full |
 | `yarn` | a yarn's size, twist angle and strength, and its strongest twist |
 | `measure` | read an existing rope's lay angle and hardness |
+| `spin` | spinning yarn by hand on the walk or on a frame |
 | `design` | set up a rope for an order: yarns, twists, lay and weight |
 | `walk` | the rope a walk makes, the yarn and fibre it takes |
 | `hooks` | turns of the forming and laying hooks, the sledge's travel, the time |

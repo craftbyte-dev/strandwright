@@ -148,6 +148,30 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// Spinning a rope yarn by hand on the walk or on a frame: the wheel's speed and the yarn an hour
+    Spin {
+        /// The fibre
+        #[arg(long)]
+        fibre: String,
+        /// The yarn's count
+        #[arg(long)]
+        count: String,
+        /// The spinner's pace walking backwards
+        #[arg(long, default_value = "0.8 m/s")]
+        pace: String,
+        /// Turns of the whirl for each turn of the wheel
+        #[arg(long, default_value_t = 40.0)]
+        ratio: f64,
+        /// A frame's delivery speed, for comparison
+        #[arg(long, default_value = "30 m/min")]
+        delivery: String,
+        /// Yarns a rope needs, with --walk, for the hours to spin them
+        #[arg(long, requires = "walk")]
+        yarns: Option<usize>,
+        /// The length each yarn is spun to
+        #[arg(long)]
+        walk: Option<String>,
+    },
     /// The worming, parcelling and serving a length takes, and the twine for a whipping
     Serve {
         #[command(flatten)]
@@ -455,6 +479,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("spin", "spin --fibre hemp --count \"300 ft/lb\" --yarns 84 --walk \"300 m\""),
     ("serve", "serve --fibre hemp --size \"24 mm\" --length \"2 m\""),
     ("grommet", "grommet --fibre manila --size \"16 mm\" --inside \"200 mm\""),
 ];
@@ -617,6 +642,25 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Spin {
+            fibre,
+            count,
+            pace,
+            ratio,
+            delivery,
+            yarns,
+            walk,
+        } => spin_command(
+            &fibre,
+            &count,
+            &pace,
+            ratio,
+            &delivery,
+            yarns,
+            walk.as_deref(),
+            sys,
+            out,
+        ),
         Command::Serve {
             rope,
             length,

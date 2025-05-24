@@ -37,6 +37,7 @@ pub mod rope;
 pub mod schedule;
 pub mod select;
 pub mod serving;
+pub mod spinning;
 pub mod splice;
 pub mod strength;
 pub mod svg;

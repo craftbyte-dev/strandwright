@@ -288,3 +288,78 @@ pub(super) fn measure_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(0)
 }
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn spin_command(
+    fibre_name: &str,
+    count: &str,
+    pace: &str,
+    ratio: f64,
+    delivery: &str,
+    yarns: Option<usize>,
+    walk: Option<&str>,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::spinning::{Frame, Hand};
+    let f = fibre::named(fibre_name)?;
+    let tex = units::tex(count)?;
+    let y = Yarn::new(f, tex, 0.0)?;
+    let angle = crate::design::usual_yarn_angle(f, tex)?;
+    let twist = spun::twist_for_angle(angle, y.diameter());
+    let h = Hand::new(units::read_positive(Dimension::Speed, pace)?, ratio)?;
+    let frame = Frame::new(units::read_positive(Dimension::Speed, delivery)?, 0.85)?;
+    let (td, m) = (Dimension::Twist, Dimension::Mass);
+    let mut rows = vec![
+        (
+            "yarn",
+            format!(
+                "{} {}, {} at {}",
+                sys.show(Dimension::LinearDensity, tex),
+                f.name,
+                sys.show(td, twist),
+                degrees_text(angle)
+            ),
+        ),
+        (
+            "wheel",
+            format!(
+                "{} rpm with the whirl geared {} to one, walking at {}",
+                units::fixed(h.wheel_rpm(twist), 0),
+                units::fixed(ratio, 0),
+                sys.show(Dimension::Speed, h.pace)
+            ),
+        ),
+        (
+            "spins",
+            format!(
+                "{} of yarn and {} an hour by hand",
+                sys.show(Dimension::Length, h.metres_an_hour()),
+                sys.show(m, h.kg_an_hour(tex))
+            ),
+        ),
+        (
+            "frame",
+            format!(
+                "flyer at {} rpm, {} an hour",
+                units::fixed(frame.flyer_rpm(twist), 0),
+                sys.show(m, frame.kg_an_hour(tex))
+            ),
+        ),
+    ];
+    if let (Some(n), Some(w)) = (yarns, walk) {
+        let w = units::read_positive(Dimension::Length, w)?;
+        let frame_hours = n as f64 * w * tex * 1e-6 / frame.kg_an_hour(tex);
+        rows.push((
+            "for a rope",
+            format!(
+                "{n} yarns of {}: {} h by hand, {} h on a frame",
+                sys.show(Dimension::Length, w),
+                units::fixed(h.hours_for(n, w), 1),
+                units::fixed(frame_hours, 1)
+            ),
+        ));
+    }
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
