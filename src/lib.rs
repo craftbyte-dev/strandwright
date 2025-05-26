@@ -44,6 +44,7 @@ pub mod svg;
 pub mod table;
 pub mod tar;
 pub mod template;
+pub mod top;
 pub mod topics;
 pub mod units;
 pub mod walk;

@@ -148,6 +148,17 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// The laying top and the sledge: groove sizes, the top's pace and the sledge's load
+    Top {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The laying hook's speed
+        #[arg(long, default_value = "40 rpm")]
+        laying: String,
+        /// The walk the top runs up
+        #[arg(long, default_value = "300 m")]
+        walk: String,
+    },
     /// Spinning a rope yarn by hand on the walk or on a frame: the wheel's speed and the yarn an hour
     Spin {
         /// The fibre
@@ -479,6 +490,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("top", "top --fibre manila --size \"24 mm\" --laying \"30 rpm\""),
     ("spin", "spin --fibre hemp --count \"300 ft/lb\" --yarns 84 --walk \"300 m\""),
     ("serve", "serve --fibre hemp --size \"24 mm\" --length \"2 m\""),
     ("grommet", "grommet --fibre manila --size \"16 mm\" --inside \"200 mm\""),
@@ -642,6 +654,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Top { rope, laying, walk } => top_command(&rope, &laying, &walk, sys, out),
         Command::Spin {
             fibre,
             count,

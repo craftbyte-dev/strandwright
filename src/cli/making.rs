@@ -431,3 +431,75 @@ pub(super) fn tar_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(0)
 }
+
+pub(super) fn top_command(
+    a: &RopeArgs,
+    laying: &str,
+    walk: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let g = &d.geometry;
+    let built = crate::strength::breaking_force(&d.rope)?.force;
+    let breaking = built.min(crate::strength::guide(
+        d.rope.fibre,
+        d.rope.construction.kind,
+        g.diameter,
+    )?);
+    let r = crate::top::rig(g, breaking)?;
+    let rpm = units::read_positive(Dimension::Rotation, laying)?;
+    let pace = crate::top::top_pace(g, rpm)?;
+    let w = units::read_positive(Dimension::Length, walk)?;
+    let strands = d.rope.construction.kind.strands();
+    let rows = vec![
+        (
+            "rope",
+            format!(
+                "{} {} {}",
+                sys.size(g.diameter),
+                d.rope.fibre.name,
+                d.rope.construction.kind.name()
+            ),
+        ),
+        (
+            "grooves",
+            format!("{strands} of {} mm", units::fixed(r.groove * 1e3, 1)),
+        ),
+        (
+            "top",
+            format!(
+                "{} mm across the big end, {} mm long",
+                units::fixed(r.top * 1e3, 0),
+                units::fixed(r.length * 1e3, 0)
+            ),
+        ),
+        (
+            "sledge",
+            format!(
+                "load {} to hold {} on the strands",
+                sys.show(Dimension::Mass, r.sledge),
+                sys.show(Dimension::Force, r.tension)
+            ),
+        ),
+        (
+            "runs",
+            format!(
+                "{} up the walk at {} rpm, the {} walk in {} min",
+                sys.show(Dimension::Speed, pace / 60.0),
+                units::fixed(rpm, 0),
+                sys.show(Dimension::Length, w),
+                units::fixed(w / pace, 0)
+            ),
+        ),
+        (
+            "strands run in",
+            format!(
+                "at {}",
+                sys.show(Dimension::Speed, crate::top::groove_speed(g, rpm)? / 60.0)
+            ),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}

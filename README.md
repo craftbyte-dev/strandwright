@@ -133,6 +133,7 @@ warning  SC-23  torque  a laid rope unlays under a hanging load (torque 0.101); 
 | `design` | set up a rope for an order: yarns, twists, lay and weight |
 | `walk` | the rope a walk makes, the yarn and fibre it takes |
 | `hooks` | turns of the forming and laying hooks, the sledge's travel, the time |
+| `top` | the laying top's grooves and pace and the sledge's load |
 | `tar` | the tar the yarn takes and what it costs in strength |
 | `draw` | a cross section, side view or register plate as SVG |
 | `strength` | built up from its yarns, against the tables, and at work |
