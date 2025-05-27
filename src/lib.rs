@@ -48,6 +48,7 @@ pub mod top;
 pub mod topics;
 pub mod units;
 pub mod walk;
+pub mod wet;
 pub mod winding;
 pub mod yarn;
 

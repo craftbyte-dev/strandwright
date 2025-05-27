@@ -139,6 +139,7 @@ warning  SC-23  torque  a laid rope unlays under a hanging load (torque 0.101); 
 | `strength` | built up from its yarns, against the tables, and at work |
 | `stretch` | load against extension, energy, a caught fall |
 | `size` | the smallest stock rope for a working load |
+| `wet` | how much a rope draws up and swells when soaked |
 | `compare` | every fibre side by side |
 | `knots` | knots and splices and the strength they keep |
 | `braid` | a braided or plaited rope beside a laid one |

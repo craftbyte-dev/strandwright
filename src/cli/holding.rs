@@ -603,3 +603,61 @@ pub(super) fn braid_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(0)
 }
+
+pub(super) fn wet_command(
+    a: &RopeArgs,
+    length: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = a.design()?;
+    let g = &d.geometry;
+    let l = Dimension::Length;
+    let length = units::read_positive(l, length)?;
+    let s = crate::wet::soak(&d.rope, g)?;
+    let head = format!(
+        "{} of {} {} {}",
+        sys.show(l, length),
+        sys.size(g.diameter),
+        d.rope.fibre.name,
+        d.rope.construction.kind.name()
+    );
+    if s.shrink.abs() < 1e-9 {
+        write_out(
+            out,
+            &format!(
+                "{head}: no change wet; {} does not swell\n",
+                d.rope.fibre.name
+            ),
+        )?;
+        return Ok(0);
+    }
+    let rows = vec![
+        ("rope", head),
+        (
+            "draws up",
+            format!(
+                "{} ({}), to {}",
+                sys.show(l, length * s.shrink),
+                percent(s.shrink, 1),
+                sys.show(l, length * (1.0 - s.shrink))
+            ),
+        ),
+        ("swells to", sys.size(s.diameter)),
+        (
+            "lay steepens",
+            format!(
+                "from {} to {}",
+                degrees_text(d.rope.angles.lay),
+                degrees_text(s.lay_angle)
+            ),
+        ),
+        (
+            "so",
+            "slack off a taut rope before rain, or it pulls on whatever it is made fast to"
+                .to_string(),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}
