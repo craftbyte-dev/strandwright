@@ -450,3 +450,110 @@ pub(super) fn report_command(
     }
     Ok(0)
 }
+
+/// What a quote asks for, besides the rope itself.
+pub(super) struct QuoteFor<'a> {
+    pub length: &'a str,
+    pub count: usize,
+    pub ends: Option<&'a str>,
+    pub eye: Option<&'a str>,
+    pub tarred: Option<&'a str>,
+}
+
+pub(super) fn quote_command(
+    path: &std::path::Path,
+    rope: &RopeArgs,
+    q: &QuoteFor,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::book::Order;
+    let (mut b, sys) = open(path, imperial)?;
+    if q.count == 0 {
+        return Err(Error::spec("a quote for no ropes"));
+    }
+    let ends = match q.ends {
+        Some(e) => e
+            .split(',')
+            .map(crate::splice::Kind::parse)
+            .collect::<Result<Vec<_>>>()?,
+        None => Vec::new(),
+    };
+    let eye = q
+        .eye
+        .map(|e| units::read_positive(Dimension::Length, e))
+        .transpose()?;
+    if ends.contains(&crate::splice::Kind::Eye) && eye.is_none() {
+        return Err(Error::spec("an eye splice needs --eye"));
+    }
+    let spec = rope.spec()?;
+    let tar = q.tarred.map(crate::tar::Level::parse).transpose()?;
+    if tar.is_some() {
+        crate::tar::check_fibre(spec.fibre)?;
+    }
+    let order = Order {
+        id: "QUOTE".to_string(),
+        customer: "quote".to_string(),
+        spec,
+        length: units::read_positive(Dimension::Length, q.length)?,
+        count: q.count,
+        tar,
+        ends,
+        eye,
+        due: None,
+        load: None,
+        use_: None,
+    };
+    b.orders = vec![order];
+    let runs = crate::plan::runs(&b)?;
+    let c = &crate::cost::costings(&b, &runs)?[0];
+    let o = &b.orders[0];
+    let d = o.design()?;
+    let cur = &b.ropery.currency;
+    let money = |v: f64| format!("{} {cur}", units::fixed(v, 2));
+    let per = match sys {
+        System::Metric => format!("{} a metre", money(c.per_metre())),
+        System::Imperial => format!("{} a fathom", money(c.per_metre() * units::FATHOM)),
+    };
+    let mut rows = vec![
+        ("ropery", b.ropery.name.clone()),
+        (
+            "rope",
+            format!(
+                "{} x {} of {}",
+                o.count,
+                sys.show(Dimension::Length, o.length),
+                make_text(&d, sys)
+            ),
+        ),
+        ("runs", format!("{} of the walk", runs.len())),
+        ("fibre", money(c.fibre)),
+    ];
+    if c.tar > 0.0 {
+        rows.push(("tar", money(c.tar)));
+    }
+    rows.extend([
+        ("labour", money(c.labour + c.overhead)),
+        ("cost", money(c.cost())),
+        ("price", format!("{}, {per}", money(c.price()))),
+    ]);
+    write_out(out, &table::pairs(&rows))?;
+    if runs.iter().any(|r| r.too_long(&b.ropery.walk)) {
+        write_out(
+            out,
+            "\nthe rope is longer than the walk makes in one piece\n",
+        )?;
+        return Ok(3);
+    }
+    if c.unpriced {
+        write_out(
+            out,
+            &format!(
+                "\nno price for {} in the store: the fibre is not costed\n",
+                o.spec.fibre.name
+            ),
+        )?;
+        return Ok(3);
+    }
+    Ok(0)
+}

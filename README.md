@@ -152,6 +152,7 @@ warning  SC-23  torque  a laid rope unlays under a hanging load (torque 0.101); 
 | `plan` | pack the orders into runs of the walk, total the fibre |
 | `schedule` | when each run is spun and laid, which orders will be late |
 | `cost` | what each order costs and what to charge |
+| `quote` | price a rope at once from a ropery's book |
 | `check` | anything that cannot be made as ordered |
 | `report` | the whole book in Markdown |
 | `new` | a starting order book |

@@ -148,6 +148,28 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// Price a rope at once from a ropery's book, without adding it to the book
+    Quote {
+        /// The order book whose ropery, rates and stock to use
+        book: std::path::PathBuf,
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// Each rope's finished length
+        #[arg(long)]
+        length: String,
+        /// Ropes of that length
+        #[arg(long, default_value_t = 1)]
+        count: usize,
+        /// The splices at the ends, as eye,back
+        #[arg(long)]
+        ends: Option<String>,
+        /// An eye's inside length
+        #[arg(long)]
+        eye: Option<String>,
+        /// light, half or full
+        #[arg(long)]
+        tarred: Option<String>,
+    },
     /// How much a rope draws up and swells when it is soaked
     Wet {
         #[command(flatten)]
@@ -498,6 +520,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("quote", "quote examples/brackenholme.toml --fibre hemp --size \"20 mm\" --length \"30 m\" --count 2 --ends eye,back --eye \"300 mm\" --tarred half"),
     ("wet", "wet --fibre manila --size \"24 mm\" --length \"20 m\""),
     ("top", "top --fibre manila --size \"24 mm\" --laying \"30 rpm\""),
     ("spin", "spin --fibre hemp --count \"300 ft/lb\" --yarns 84 --walk \"300 m\""),
@@ -663,6 +686,24 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Quote {
+            book,
+            rope,
+            length,
+            count,
+            ends,
+            eye,
+            tarred,
+        } => {
+            let q = QuoteFor {
+                length: &length,
+                count,
+                ends: ends.as_deref(),
+                eye: eye.as_deref(),
+                tarred: tarred.as_deref(),
+            };
+            quote_command(&book, &rope, &q, cli.imperial, out)
+        }
         Command::Wet { rope, length } => wet_command(&rope, &length, sys, out),
         Command::Top { rope, laying, walk } => top_command(&rope, &laying, &walk, sys, out),
         Command::Spin {

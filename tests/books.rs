@@ -206,3 +206,116 @@ fn log_one_rope_with_its_history() {
         2
     );
 }
+
+#[test]
+fn quote_prices_one_rope() {
+    let out = ok(&[
+        "quote",
+        &example("brackenholme.toml"),
+        "--fibre",
+        "hemp",
+        "--size",
+        "20 mm",
+        "--length",
+        "30 m",
+        "--count",
+        "2",
+        "--ends",
+        "eye,back",
+        "--eye",
+        "300 mm",
+        "--tarred",
+        "half",
+    ]);
+    assert!(out.contains("Brackenholme Ropery"), "{out}");
+    assert!(out.contains("tar:"), "{out}");
+    assert!(out.contains("GBP a metre"), "{out}");
+    let out = ok(&[
+        "quote",
+        &example("saltcote.toml"),
+        "--fibre",
+        "nylon",
+        "--size",
+        "2 in circ",
+        "--length",
+        "20 fathom",
+    ]);
+    assert!(out.contains("a fathom"), "{out}");
+    assert!(!out.contains("tar:"), "{out}");
+}
+
+#[test]
+fn quote_flags_what_it_cannot_price() {
+    let (code, out) = run(&[
+        "quote",
+        &example("brackenholme.toml"),
+        "--fibre",
+        "jute",
+        "--size",
+        "10 mm",
+        "--length",
+        "20 m",
+    ]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("no price for jute"), "{out}");
+    let (code, out) = run(&[
+        "quote",
+        &example("brackenholme.toml"),
+        "--fibre",
+        "hemp",
+        "--size",
+        "10 mm",
+        "--length",
+        "400 m",
+    ]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("longer than the walk"), "{out}");
+    assert_eq!(
+        run(&[
+            "quote",
+            &example("brackenholme.toml"),
+            "--fibre",
+            "hemp",
+            "--size",
+            "10 mm",
+            "--length",
+            "20 m",
+            "--ends",
+            "eye"
+        ])
+        .0,
+        2
+    );
+    assert_eq!(
+        run(&[
+            "quote",
+            &example("brackenholme.toml"),
+            "--fibre",
+            "nylon",
+            "--size",
+            "10 mm",
+            "--length",
+            "20 m",
+            "--tarred",
+            "full"
+        ])
+        .0,
+        2
+    );
+    assert_eq!(
+        run(&[
+            "quote",
+            &example("brackenholme.toml"),
+            "--fibre",
+            "hemp",
+            "--size",
+            "10 mm",
+            "--length",
+            "20 m",
+            "--count",
+            "0"
+        ])
+        .0,
+        2
+    );
+}
