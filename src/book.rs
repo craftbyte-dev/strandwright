@@ -97,6 +97,8 @@ struct RawOrder {
     load: Option<String>,
     #[serde(rename = "use")]
     use_: Option<String>,
+    floats: Option<bool>,
+    exposure: Option<String>,
 }
 
 /// The ropery: its walk, its machines and its people.
@@ -159,6 +161,10 @@ pub struct Order {
     /// The working load the customer means to put on it, N.
     pub load: Option<f64>,
     pub use_: Option<&'static Use>,
+    /// The customer needs a rope that floats.
+    pub floats: bool,
+    /// Where the rope will work, if the customer said.
+    pub exposure: Option<crate::strength::Exposure>,
 }
 
 /// The whole book.
@@ -307,6 +313,13 @@ fn order(o: RawOrder) -> Result<Order> {
         due: o.due.as_deref().map(Date::parse).transpose().map_err(tag)?,
         load,
         use_,
+        floats: o.floats.unwrap_or(false),
+        exposure: o
+            .exposure
+            .as_deref()
+            .map(crate::strength::Exposure::parse)
+            .transpose()
+            .map_err(tag)?,
     })
 }
 

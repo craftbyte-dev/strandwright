@@ -114,7 +114,8 @@ fn check_a_clean_book_and_a_faulty_one() {
     let (code, out) = run(&["check", &example("saltcote.toml")]);
     assert_eq!(code, 3, "{out}");
     assert!(out.contains("SC-23  torque"), "{out}");
-    assert!(out.contains("0 faults, 1 warnings"), "{out}");
+    assert!(out.contains("SC-21  sunlight"), "{out}");
+    assert!(out.contains("0 faults, 2 warnings"), "{out}");
     let dir = std::env::temp_dir().join(format!("strandwright-check-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let clean = dir.join("clean.toml");

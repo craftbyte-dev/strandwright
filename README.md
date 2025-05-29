@@ -112,10 +112,11 @@ sisal    36.82 kg   40.91 kg   500.00 kg    none
 
 ```text
 $ strandwright check examples/saltcote.toml
-         order  rule    finding
-warning  SC-23  torque  a laid rope unlays under a hanging load (torque 0.101); fit a swivel or use a plaited rope
+         order  rule      finding
+warning  SC-23  torque    a laid rope unlays under a hanging load (torque 0.101); fit a swivel or use a plaited rope
+warning  SC-21  sunlight  polypropylene perishes in sunlight; ask for a stabilised or covered rope, and inspect it often
 
-0 faults, 1 warnings
+0 faults, 2 warnings
 ```
 
 `check` exits 3 when it finds anything, so a script can stop on it; so do `plan`, `schedule`,

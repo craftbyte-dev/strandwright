@@ -164,3 +164,38 @@ fn a_late_order_is_a_warning_when_the_book_has_a_start() {
     let f = findings(&format!("{HEAD}{}", order("A", "due = \"2025-05-01\"\n")));
     assert!(!f.iter().any(|x| x.rule == "due"), "{f:?}");
 }
+
+#[test]
+fn a_rope_that_must_float_and_one_out_in_the_weather() {
+    let f = findings(&format!("{HEAD}{}", order("A", "floats = true\n")));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "floats" && x.severity == Severity::Fault),
+        "{f:?}"
+    );
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "floats = true\n").replace("manila", "polypropylene")
+    ));
+    assert!(!f.iter().any(|x| x.rule == "floats"), "{f:?}");
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "exposure = \"outdoors\"\n").replace("manila", "polypropylene")
+    ));
+    assert!(f.iter().any(|x| x.rule == "sunlight"), "{f:?}");
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "exposure = \"outdoors\"\n").replace("manila", "hemp")
+    ));
+    assert!(f.iter().any(|x| x.rule == "rot"), "{f:?}");
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "exposure = \"outdoors\"\ntarred = \"full\"\n").replace("manila", "hemp")
+    ));
+    assert!(!f.iter().any(|x| x.rule == "rot"), "{f:?}");
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "exposure = \"stored\"\n").replace("manila", "polypropylene")
+    ));
+    assert!(!f.iter().any(|x| x.rule == "sunlight"), "{f:?}");
+}

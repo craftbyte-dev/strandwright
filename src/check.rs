@@ -198,6 +198,43 @@ fn strength_rules(book: &Book, found: &mut Vec<Finding>) -> Result<()> {
     Ok(())
 }
 
+/// Rules about the water and weather a rope will work in.
+fn weather_rules(book: &Book, found: &mut Vec<Finding>) {
+    use crate::fibre::{Grade, Origin};
+    use crate::strength::Exposure;
+    for o in &book.orders {
+        let f = o.spec.fibre;
+        let id = Some(o.id.as_str());
+        if o.floats && !f.floats {
+            found.push(Finding::new(
+                Severity::Fault,
+                id,
+                "floats",
+                format!("{} sinks; a rope that must float wants polypropylene, polyethylene, hmpe or coir", f.name),
+            ));
+        }
+        if o.exposure != Some(Exposure::Outdoors) {
+            continue;
+        }
+        if f.sunlight == Grade::Poor {
+            found.push(Finding::new(
+                Severity::Warning,
+                id,
+                "sunlight",
+                format!("{} perishes in sunlight; ask for a stabilised or covered rope, and inspect it often", f.name),
+            ));
+        }
+        if f.origin == Origin::Natural && f.rot == Grade::Poor && o.tar.is_none() {
+            found.push(Finding::new(
+                Severity::Warning,
+                id,
+                "rot",
+                format!("untarred {} rots in the weather; tar the yarn", f.name),
+            ));
+        }
+    }
+}
+
 /// Rules about the fibre in the store, when the book keeps a stock list.
 fn stock_rules(book: &Book, runs: &[Run], found: &mut Vec<Finding>) {
     if book.stock.is_empty() {
@@ -274,6 +311,7 @@ pub fn check(book: &Book) -> Result<Vec<Finding>> {
     design_rules(book, &mut found)?;
     strength_rules(book, &mut found)?;
     stock_rules(book, &runs, &mut found);
+    weather_rules(book, &mut found);
     due_rules(book, &runs, &mut found)?;
     found.sort_by(|a, b| b.severity.cmp(&a.severity));
     Ok(found)

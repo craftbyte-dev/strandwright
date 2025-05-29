@@ -503,6 +503,8 @@ pub(super) fn quote_command(
         due: None,
         load: None,
         use_: None,
+        floats: false,
+        exposure: None,
     };
     b.orders = vec![order];
     let runs = crate::plan::runs(&b)?;
