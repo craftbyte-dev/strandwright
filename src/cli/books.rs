@@ -333,8 +333,12 @@ pub(super) fn cost_command(
     let costs = crate::cost::costings(&b, &runs)?;
     let cur = &b.ropery.currency;
     let money = |v: f64| units::fixed(v, 2);
+    let per = match sys {
+        System::Metric => "a metre",
+        System::Imperial => "a fathom",
+    };
     let mut t = Table::new(&[
-        "order", "fibre", "tar", "labour", "overhead", "cost", "price", "a metre",
+        "order", "fibre", "tar", "labour", "overhead", "cost", "price", per,
     ]);
     let (mut cost, mut price) = (0.0, 0.0);
     let mut unpriced = Vec::new();
@@ -359,10 +363,6 @@ pub(super) fn cost_command(
             money(per),
         ]);
     }
-    let per = match sys {
-        System::Metric => "a metre",
-        System::Imperial => "a fathom",
-    };
     write_out(out, &format!("in {cur}, the last column {per}\n\n"))?;
     write_out(out, &t.render())?;
     write_out(

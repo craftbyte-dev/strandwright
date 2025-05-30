@@ -1,0 +1,86 @@
+# Wrenhaven Ropeworks: a museum ropewalk of 1000 feet laying tarred hemp the old way, here
+# taking the rigging order for a maritime trust's restoration of the ketch Merrow.
+
+[ropery]
+name = "Wrenhaven Ropeworks"
+walk = "1000 ft"
+end_waste = "1 fathom"
+units = "imperial"
+forming = "36 rpm"
+laying = "24 rpm"
+method = "harden-first"
+spinners = 3
+spin_per_hour = "12 kg"
+hours = 7
+crew = 6
+wage = 16.40
+currency = "GBP"
+overhead = 0.40
+margin = 0.10
+tar_price = 4.20
+start = "2025-06-02"
+
+[[stock]]
+fibre = "hemp"
+held = "900 kg"
+price = 6.40
+
+[[stock]]
+fibre = "manila"
+held = "300 kg"
+price = 4.80
+
+[[order]]
+id = "MR-1"
+customer = "Wrenhaven Maritime Trust"
+fibre = "hemp"
+size = "6 in circ"
+kind = "cable"
+length = "40 fathom"
+tarred = "full"
+ends = ["eye"]
+eye = "18 in"
+due = "2025-07-04"
+load = "8 kN"
+use = "mooring"
+exposure = "outdoors"
+
+[[order]]
+id = "MR-2"
+customer = "Wrenhaven Maritime Trust"
+fibre = "hemp"
+size = "3 in circ"
+kind = "shroud"
+hardness = "hard"
+length = "9 fathom"
+count = 6
+tarred = "full"
+ends = ["eye"]
+eye = "10 in"
+due = "2025-06-20"
+use = "static"
+exposure = "outdoors"
+
+[[order]]
+id = "MR-3"
+customer = "Wrenhaven Maritime Trust"
+fibre = "manila"
+size = "2 in circ"
+lay = "left"
+length = "30 fathom"
+count = 4
+ends = ["back"]
+due = "2025-06-27"
+use = "static"
+exposure = "outdoors"
+
+[[order]]
+id = "MR-4"
+customer = "Wrenhaven Maritime Trust"
+fibre = "hemp"
+size = "1.5 in circ"
+hardness = "soft"
+length = "60 fathom"
+count = 2
+due = "2025-06-27"
+exposure = "outdoors"
