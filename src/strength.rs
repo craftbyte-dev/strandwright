@@ -78,27 +78,14 @@ pub fn breaking_force(rope: &Rope) -> Result<Strength> {
 /// The guide constant for a fibre: newtons for each square millimetre of diameter in a
 /// medium laid hawser, from the cordage tables' minimum breaking forces.
 pub fn guide_constant(fibre: &Fibre) -> Result<f64> {
-    let k = match fibre.name {
-        "manila" => 62.5,
-        "sisal" => 50.0,
-        "hemp" => 60.0,
-        "flax" => 60.0,
-        "cotton" => 30.0,
-        "coir" => 16.0,
-        "jute" => 30.0,
-        "nylon" => 190.0,
-        "polyester" => 165.0,
-        "polypropylene" => 100.0,
-        "polyethylene" => 85.0,
-        "hmpe" => 650.0,
-        "aramid" => 450.0,
-        other => {
-            return Err(Error::spec(format!(
-                "the tables give no guide figure for {other}"
-            )))
-        }
-    };
-    Ok(k)
+    if fibre.guide > 0.0 {
+        Ok(fibre.guide)
+    } else {
+        Err(Error::spec(format!(
+            "the tables give no guide figure for {}",
+            fibre.name
+        )))
+    }
 }
 
 /// The share of a hawser's guide figure another construction keeps.

@@ -191,3 +191,14 @@ fn exposures_read() {
     assert!(Exposure::parse("underwater").is_err());
     assert_eq!(Exposure::Sheltered.name(), "sheltered");
 }
+
+#[test]
+fn a_fibre_without_a_guide_figure_is_refused() {
+    let mut f = fibre::named("hemp").unwrap().clone();
+    f.guide = 0.0;
+    let leaked: &'static strandwright::fibre::Fibre = Box::leak(Box::new(f));
+    assert!(strength::guide_constant(leaked).is_err());
+    assert!(strength::guide(leaked, Kind::Hawser, 0.02).is_err());
+    let catalogue: Vec<f64> = fibre::all().map(|f| f.guide).collect();
+    assert!(catalogue.iter().all(|&g| g > 0.0));
+}

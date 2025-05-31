@@ -64,6 +64,9 @@ pub struct Fibre {
     pub sunlight: Grade,
     pub rot: Grade,
     pub wear: Grade,
+    /// The cordage tables' minimum breaking force for a medium laid hawser of it, newtons for
+    /// each square millimetre of diameter; nought when the tables give none.
+    pub guide: f64,
     /// What a ropemaker should know about it.
     pub note: &'static str,
 }
@@ -111,6 +114,7 @@ const NATURAL: &[Fibre] = &[
         sunlight: Grade::Good,
         rot: Grade::Fair,
         wear: Grade::Good,
+        guide: 62.5,
         note: "the best of the hard fibres: long, smooth and even; the standard of natural rope",
     },
     Fibre {
@@ -128,6 +132,7 @@ const NATURAL: &[Fibre] = &[
         sunlight: Grade::Good,
         rot: Grade::Fair,
         wear: Grade::Fair,
+        guide: 50.0,
         note: "a stiffer, hairier hard fibre; about four fifths the strength of manila",
     },
     Fibre {
@@ -145,6 +150,7 @@ const NATURAL: &[Fibre] = &[
         sunlight: Grade::Good,
         rot: Grade::Poor,
         wear: Grade::Good,
+        guide: 60.0,
         note: "the old cordage fibre of the navies; rots unless tarred, stronger wet",
     },
     Fibre {
@@ -162,6 +168,7 @@ const NATURAL: &[Fibre] = &[
         sunlight: Grade::Fair,
         rot: Grade::Fair,
         wear: Grade::Good,
+        guide: 60.0,
         note: "fine and strong, for lines, twines and bolt rope rather than heavy cordage",
     },
     Fibre {
@@ -179,6 +186,7 @@ const NATURAL: &[Fibre] = &[
         sunlight: Grade::Fair,
         rot: Grade::Poor,
         wear: Grade::Fair,
+        guide: 30.0,
         note: "soft and kind to the hand; short staple, so weak for its size in rope",
     },
     Fibre {
@@ -196,6 +204,7 @@ const NATURAL: &[Fibre] = &[
         sunlight: Grade::Good,
         rot: Grade::Excellent,
         wear: Grade::Poor,
+        guide: 16.0,
         note: "weak and stretchy but floats and shrugs off salt water; warps and fenders",
     },
     Fibre {
@@ -213,6 +222,7 @@ const NATURAL: &[Fibre] = &[
         sunlight: Grade::Poor,
         rot: Grade::Poor,
         wear: Grade::Poor,
+        guide: 30.0,
         note: "cheap and soft; packing cords, garden twine and the cores of wire rope",
     },
 ];
@@ -233,6 +243,7 @@ const SYNTHETIC: &[Fibre] = &[
         sunlight: Grade::Fair,
         rot: Grade::Excellent,
         wear: Grade::Good,
+        guide: 190.0,
         note: "the strongest and stretchiest of the common fibres; mooring and towing lines",
     },
     Fibre {
@@ -250,6 +261,7 @@ const SYNTHETIC: &[Fibre] = &[
         sunlight: Grade::Good,
         rot: Grade::Excellent,
         wear: Grade::Excellent,
+        guide: 165.0,
         note: "strong, low stretch and the same wet or dry; the all round rope fibre",
     },
     Fibre {
@@ -267,6 +279,7 @@ const SYNTHETIC: &[Fibre] = &[
         sunlight: Grade::Poor,
         rot: Grade::Excellent,
         wear: Grade::Fair,
+        guide: 100.0,
         note: "light, cheap and floats; perishes in sunlight unless stabilised, melts early",
     },
     Fibre {
@@ -284,6 +297,7 @@ const SYNTHETIC: &[Fibre] = &[
         sunlight: Grade::Fair,
         rot: Grade::Excellent,
         wear: Grade::Fair,
+        guide: 85.0,
         note: "slippery monofilament; fishing and lobster pot lines",
     },
     Fibre {
@@ -301,6 +315,7 @@ const SYNTHETIC: &[Fibre] = &[
         sunlight: Grade::Good,
         rot: Grade::Excellent,
         wear: Grade::Excellent,
+        guide: 650.0,
         note: "as strong as steel at a seventh the weight; creeps under a steady load",
     },
     Fibre {
@@ -318,6 +333,7 @@ const SYNTHETIC: &[Fibre] = &[
         sunlight: Grade::Poor,
         rot: Grade::Excellent,
         wear: Grade::Poor,
+        guide: 450.0,
         note: "strong and heat proof but cut by its own fibres when bent; keep it out of light",
     },
 ];

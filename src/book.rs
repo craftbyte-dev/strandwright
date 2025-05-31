@@ -42,6 +42,8 @@ use crate::yarn::Hand;
 struct RawBook {
     ropery: RawRopery,
     #[serde(default)]
+    fibre: Vec<RawFibre>,
+    #[serde(default)]
     stock: Vec<RawStock>,
     #[serde(default)]
     order: Vec<RawOrder>,
@@ -67,6 +69,17 @@ struct RawRopery {
     margin: Option<f64>,
     tar_price: Option<f64>,
     start: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFibre {
+    name: String,
+    like: String,
+    tenacity: Option<String>,
+    elongation: Option<String>,
+    guide: Option<f64>,
+    note: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -171,6 +184,8 @@ pub struct Order {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Book {
     pub ropery: Ropery,
+    /// The ropery's own fibres, from its own yarn tests.
+    pub fibres: Vec<&'static Fibre>,
     pub stock: Vec<Stock>,
     pub orders: Vec<Order>,
 }
@@ -230,7 +245,52 @@ fn ropery(r: RawRopery) -> Result<Ropery> {
     })
 }
 
-fn order(o: RawOrder) -> Result<Order> {
+/// A ropery's own fibre, from a catalogue fibre it is like and the figures it has tested. It
+/// lives as long as the program, as the catalogue's do.
+fn own_fibre(f: RawFibre) -> Result<&'static Fibre> {
+    let name = f.name.trim().to_ascii_lowercase();
+    let tag = |e: Error| Error::spec(format!("fibre {name}: {e}"));
+    if fibre::named(&name).is_ok() {
+        return Err(tag(Error::spec(
+            "the catalogue already has a fibre of that name",
+        )));
+    }
+    let mut own = fibre::named(&f.like).map_err(tag)?.clone();
+    if let Some(t) = &f.tenacity {
+        own.tenacity = units::tenacity(t).map_err(tag)?;
+    }
+    if let Some(e) = &f.elongation {
+        let pct = e
+            .trim()
+            .strip_suffix('%')
+            .ok_or_else(|| tag(Error::spec("give the stretch at break as a percentage")))?;
+        let v: f64 = pct
+            .trim()
+            .parse()
+            .map_err(|_| tag(Error::spec(format!("a stretch of {e}"))))?;
+        own.elongation = positive("a stretch at break", v / 100.0).map_err(tag)?;
+    }
+    if let Some(g) = f.guide {
+        own.guide = positive("a guide figure", g).map_err(tag)?;
+    }
+    own.name = Box::leak(name.clone().into_boxed_str());
+    own.aliases = &[];
+    if let Some(n) = f.note {
+        own.note = Box::leak(n.into_boxed_str());
+    }
+    Ok(Box::leak(Box::new(own)))
+}
+
+/// A fibre by name: the ropery's own first, then the catalogue's.
+fn find_fibre(name: &str, own: &[&'static Fibre]) -> Result<&'static Fibre> {
+    let key = name.trim().to_ascii_lowercase();
+    match own.iter().find(|f| f.name == key) {
+        Some(f) => Ok(f),
+        None => fibre::named(name),
+    }
+}
+
+fn order(o: RawOrder, own: &[&'static Fibre]) -> Result<Order> {
     let id = o.id.trim().to_string();
     if id.is_empty() {
         return Err(Error::spec("an order has no id"));
@@ -243,7 +303,7 @@ fn order(o: RawOrder) -> Result<Order> {
         .transpose()
         .map_err(tag)?
         .unwrap_or(Kind::Hawser);
-    let fib = fibre::named(&o.fibre).map_err(tag)?;
+    let fib = find_fibre(&o.fibre, own).map_err(tag)?;
     let mut spec = Spec::new(kind, fib, units::size(&o.size).map_err(tag)?).map_err(tag)?;
     if let Some(h) = &o.hardness {
         spec.hardness = Hardness::parse(h).map_err(tag)?;
@@ -328,9 +388,17 @@ pub fn parse(text: &str) -> Result<Book> {
     let raw: RawBook =
         toml::from_str(text).map_err(|e| Error::spec(format!("not an order book: {e}")))?;
     let ropery = ropery(raw.ropery)?;
+    let mut own: Vec<&'static Fibre> = Vec::new();
+    for f in raw.fibre {
+        let f = own_fibre(f)?;
+        if own.iter().any(|x| x.name == f.name) {
+            return Err(Error::spec(format!("fibre {} is defined twice", f.name)));
+        }
+        own.push(f);
+    }
     let mut stock = Vec::new();
     for s in raw.stock {
-        let f = fibre::named(&s.fibre)?;
+        let f = find_fibre(&s.fibre, &own)?;
         if stock.iter().any(|x: &Stock| x.fibre.name == f.name) {
             return Err(Error::spec(format!("{} is stocked twice", f.name)));
         }
@@ -345,7 +413,7 @@ pub fn parse(text: &str) -> Result<Book> {
     }
     let mut orders: Vec<Order> = Vec::new();
     for o in raw.order {
-        let o = order(o)?;
+        let o = order(o, &own)?;
         if orders.iter().any(|x| x.id == o.id) {
             return Err(Error::spec(format!("order {} is in the book twice", o.id)));
         }
@@ -353,6 +421,7 @@ pub fn parse(text: &str) -> Result<Book> {
     }
     Ok(Book {
         ropery,
+        fibres: own,
         stock,
         orders,
     })

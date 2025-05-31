@@ -117,3 +117,51 @@ fn reading_a_missing_file_names_it() {
     let e = book::read(std::path::Path::new("no/such/book.toml")).unwrap_err();
     assert!(e.to_string().contains("book.toml"), "{e}");
 }
+
+#[test]
+fn a_ropery_can_define_its_own_fibre() {
+    let text = format!(
+        "{HEAD}[[fibre]]\nname = \"Tested Hemp\"\nlike = \"hemp\"\ntenacity = \"40 cN/tex\"\nelongation = \"2.5%\"\nguide = 64.0\nnote = \"our own retted hemp, tested 2025\"\n\
+         [[stock]]\nfibre = \"tested hemp\"\nheld = \"200 kg\"\nprice = 7.0\n\
+         [[order]]\nid = \"T1\"\ncustomer = \"c\"\nfibre = \"Tested Hemp\"\nsize = \"20 mm\"\nlength = \"30 m\"\n"
+    );
+    let b = book::parse(&text).unwrap();
+    let f = b.fibres[0];
+    assert_eq!(f.name, "tested hemp");
+    assert!((f.tenacity - 0.40).abs() < 1e-12);
+    assert!((f.elongation - 0.025).abs() < 1e-12);
+    assert_eq!(f.guide, 64.0);
+    assert!(f.note.contains("retted"));
+    assert_eq!(b.orders[0].spec.fibre.name, "tested hemp");
+    assert_eq!(b.stock[0].fibre.name, "tested hemp");
+    let hemp = strandwright::fibre::named("hemp").unwrap();
+    assert_eq!(f.density, hemp.density);
+    let d = b.orders[0].design().unwrap();
+    assert!(
+        strandwright::strength::breaking_force(&d.rope)
+            .unwrap()
+            .force
+            > 0.0
+    );
+}
+
+#[test]
+fn own_fibres_are_checked() {
+    refused(
+        &format!("{HEAD}[[fibre]]\nname = \"hemp\"\nlike = \"sisal\"\n"),
+        "already has",
+    );
+    refused(
+        &format!("{HEAD}[[fibre]]\nname = \"x\"\nlike = \"silk\"\n"),
+        "fibre x",
+    );
+    refused(
+        &format!("{HEAD}[[fibre]]\nname = \"x\"\nlike = \"hemp\"\nelongation = \"3\"\n"),
+        "percentage",
+    );
+    refused(
+        &format!("{HEAD}[[fibre]]\nname = \"x\"\nlike = \"hemp\"\nguide = -1.0\n"),
+        "guide",
+    );
+    refused(&format!("{HEAD}[[fibre]]\nname = \"x\"\nlike = \"hemp\"\n[[fibre]]\nname = \"x\"\nlike = \"jute\"\n"), "defined twice");
+}
