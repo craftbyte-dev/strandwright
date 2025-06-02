@@ -173,3 +173,66 @@ pub fn side(rope: &Rope, lays: f64, title: &str) -> Result<String> {
     d.text(x0 + ruler / 2.0, height - 24.0, "one lay", 11.0, "middle");
     Ok(d.finish())
 }
+
+/// One bar of a schedule chart: its label, when it starts and ends in working hours, and
+/// whether it is late.
+pub struct Bar {
+    pub label: String,
+    pub start: f64,
+    pub end: f64,
+    pub late: bool,
+}
+
+/// The work schedule as bars against working hours, each run a row, a mark at each working
+/// day's end, late runs in red.
+pub fn schedule_chart(title: &str, bars: &[Bar], day_hours: f64) -> String {
+    let width = 760.0;
+    let left = 230.0;
+    let row = 26.0;
+    let height = 70.0 + row * bars.len() as f64 + 30.0;
+    let end = bars.iter().map(|b| b.end).fold(day_hours, f64::max);
+    let days = (end / day_hours).ceil().max(1.0);
+    let px = |h: f64| left + h / (days * day_hours) * (width - left - 20.0);
+    let mut d = Drawing::new(width, height);
+    d.text(width / 2.0, 24.0, title, 15.0, "middle");
+    let top = 50.0;
+    let bottom = top + row * bars.len() as f64;
+    for k in 0..=days as usize {
+        let x = px(k as f64 * day_hours);
+        d.line(x, top - 6.0, x, bottom, "#dddddd", 1.0);
+        if k < days as usize {
+            d.text(
+                x + 4.0,
+                top - 10.0,
+                &format!("day {}", k + 1),
+                10.0,
+                "start",
+            );
+        }
+    }
+    for (i, b) in bars.iter().enumerate() {
+        let y = top + row * i as f64;
+        d.text(left - 8.0, y + row * 0.65, &b.label, 11.0, "end");
+        let fill = if b.late {
+            "#b03030"
+        } else {
+            COLOURS[i % COLOURS.len()]
+        };
+        d.rect(
+            px(b.start),
+            y + 4.0,
+            (px(b.end) - px(b.start)).max(1.0),
+            row - 8.0,
+            fill,
+            "none",
+        );
+    }
+    d.text(
+        left,
+        height - 10.0,
+        "working hours from the start",
+        11.0,
+        "start",
+    );
+    d.finish()
+}

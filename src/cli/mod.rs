@@ -70,6 +70,9 @@ enum Command {
         /// Also write the schedule to this CSV file, hours as numbers
         #[arg(long)]
         csv: Option<std::path::PathBuf>,
+        /// Also draw the schedule to this SVG file
+        #[arg(long)]
+        svg: Option<std::path::PathBuf>,
     },
     /// What each order costs to make and what to charge for it
     Cost {
@@ -682,8 +685,14 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             breaks_command(&record, minimum.as_deref(), rope.as_ref(), sys, out)
         }
         Command::Cost { book } => cost_command(&book, cli.imperial, out),
-        Command::Schedule { book, from, csv } => {
-            schedule_command(&book, from.as_deref(), csv.as_deref(), cli.imperial, out)
+        Command::Schedule {
+            book,
+            from,
+            csv,
+            svg,
+        } => {
+            let files = (csv.as_deref(), svg.as_deref());
+            schedule_command(&book, from.as_deref(), files, cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
         Command::Quote {

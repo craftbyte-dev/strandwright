@@ -234,3 +234,31 @@ fn left_and_right_lay_slope_opposite_ways() {
     let left = strandwright::drawings::side(&r, 1.0, "r").unwrap();
     assert_ne!(right, left);
 }
+
+#[test]
+fn the_schedule_draws_a_bar_for_every_run() {
+    let path = temp("schedule.svg");
+    let book = format!("{}/examples/brackenholme.toml", env!("CARGO_MANIFEST_DIR"));
+    common::ok(&["schedule", &book, "--svg", path.to_str().unwrap()]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(s.matches(">run ").count(), 7, "{s}");
+    assert!(s.contains("day 1"));
+    assert!(!s.contains("#b03030"), "nothing is late");
+    let late = temp("late.svg");
+    let (code, _) = common::run(&[
+        "schedule",
+        &book,
+        "--from",
+        "2025-09-01",
+        "--svg",
+        late.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 3);
+    assert!(std::fs::read_to_string(&late).unwrap().contains("#b03030"));
+}
+
+#[test]
+fn a_chart_with_no_bars_still_draws() {
+    let s = strandwright::drawings::schedule_chart("empty", &[], 8.0);
+    assert!(s.contains("empty") && s.contains("day 1"));
+}

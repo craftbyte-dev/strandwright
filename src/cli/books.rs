@@ -234,7 +234,7 @@ pub(super) fn plan_command(
 pub(super) fn schedule_command(
     path: &std::path::Path,
     from: Option<&str>,
-    csv: Option<&std::path::Path>,
+    (csv, svg): (Option<&std::path::Path>, Option<&std::path::Path>),
     imperial: bool,
     out: &mut dyn Write,
 ) -> Result<u8> {
@@ -304,6 +304,23 @@ pub(super) fn schedule_command(
             ],
             &rows,
         )?;
+    }
+    if let Some(p) = svg {
+        let bars: Vec<crate::drawings::Bar> = slots
+            .iter()
+            .map(|s| crate::drawings::Bar {
+                label: format!("run {}: {}", s.run + 1, runs[s.run].orders().join(" ")),
+                start: s.start,
+                end: s.end,
+                late: s.late().is_some(),
+            })
+            .collect();
+        let chart = crate::drawings::schedule_chart(
+            &format!("{}: the walk", b.ropery.name),
+            &bars,
+            b.ropery.hours,
+        );
+        crate::svg::save(p, &chart)?;
     }
     let walk: f64 = slots.iter().map(|s| s.work.walk()).sum();
     let last = slots.iter().map(|s| s.end_date).max();

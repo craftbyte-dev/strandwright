@@ -98,7 +98,7 @@ jobs:
           done
           expect 0 $sw info examples/wrenhaven.toml
           expect 0 $sw plan examples/wrenhaven.toml
-          expect 0 $sw schedule examples/wrenhaven.toml
+          expect 0 $sw schedule examples/wrenhaven.toml --svg drawings/wrenhaven-schedule.svg
           expect 0 $sw cost examples/wrenhaven.toml
           expect 3 $sw check examples/wrenhaven.toml
           expect 0 $sw report examples/wrenhaven.toml --output drawings/wrenhaven.md
