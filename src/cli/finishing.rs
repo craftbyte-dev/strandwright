@@ -582,3 +582,46 @@ pub(super) fn serve_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(0)
 }
+
+pub(super) fn due_command(path: &std::path::Path, by: &str, out: &mut dyn Write) -> Result<u8> {
+    use crate::{date::Date, log};
+    let by = Date::parse(by)?;
+    let mut t = Table::new(&["rope", "works", "last", "next", ""]).text_columns(&[1, 4]);
+    let mut overdue = 0;
+    let mut due = 0;
+    for r in log::read(path)? {
+        let a = r.assess(r.last_inspected().unwrap_or(r.made))?;
+        let next = r.next_inspection(&a);
+        if next > by {
+            continue;
+        }
+        due += 1;
+        let mark = if a.verdict == log::Verdict::Discard {
+            overdue += 1;
+            "cut it up".to_string()
+        } else if next < by {
+            overdue += 1;
+            format!("{} days overdue", next.days_until(&by))
+        } else {
+            "due".to_string()
+        };
+        t.row(vec![
+            r.id.clone(),
+            r.place.clone(),
+            r.last_inspected()
+                .map_or("never".to_string(), |d| d.to_string()),
+            next.to_string(),
+            mark,
+        ]);
+    }
+    if due == 0 {
+        write_out(out, &format!("no rope is due for inspection by {by}\n"))?;
+        return Ok(0);
+    }
+    write_out(out, &t.render())?;
+    write_out(
+        out,
+        &format!("\n{due} ropes due by {by}, {overdue} overdue\n"),
+    )?;
+    Ok(if overdue > 0 { 3 } else { 0 })
+}

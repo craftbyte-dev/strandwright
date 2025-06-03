@@ -112,6 +112,9 @@ enum Command {
         /// One rope in full, with its inspections
         #[arg(long)]
         rope: Option<String>,
+        /// Only the ropes due for inspection by this day; exits 3 when one is overdue on it
+        #[arg(long, conflicts_with = "rope")]
+        due: Option<String>,
     },
     /// Write a report on an order book in Markdown
     Report {
@@ -660,9 +663,10 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Report { book, output } => {
             report_command(&book, output.as_deref(), cli.imperial, out)
         }
-        Command::Log { log, on, rope } => {
-            log_command(&log, on.as_deref(), rope.as_deref(), sys, out)
-        }
+        Command::Log { log, on, rope, due } => match due {
+            Some(d) => due_command(&log, &d, out),
+            None => log_command(&log, on.as_deref(), rope.as_deref(), sys, out),
+        },
         Command::Breaks {
             record,
             minimum,

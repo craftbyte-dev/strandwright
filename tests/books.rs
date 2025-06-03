@@ -320,3 +320,35 @@ fn quote_flags_what_it_cannot_price() {
         2
     );
 }
+
+#[test]
+fn log_due_lists_the_ropes_to_inspect() {
+    let (code, out) = run(&[
+        "log",
+        &example("brackenholme-log.toml"),
+        "--due",
+        "2025-12-31",
+    ]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("FM-02") && out.contains("cut it up"), "{out}");
+    assert!(out.contains("overdue"), "{out}");
+    let out = ok(&[
+        "log",
+        &example("brackenholme-log.toml"),
+        "--due",
+        "2020-01-01",
+    ]);
+    assert!(out.contains("no rope is due"), "{out}");
+    assert_eq!(
+        run(&[
+            "log",
+            &example("brackenholme-log.toml"),
+            "--due",
+            "2025-12-31",
+            "--rope",
+            "FM-02"
+        ])
+        .0,
+        2
+    );
+}

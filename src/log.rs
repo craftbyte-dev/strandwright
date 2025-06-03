@@ -318,3 +318,30 @@ impl InService {
         self.inspections.last().map(|i| i.date)
     }
 }
+
+/// Months between inspections for a use and an exposure: ropes people hang from every three
+/// months, lifting, shock and towing ropes every six, the rest every year, or six months when
+/// they live outdoors.
+pub fn interval_months(use_: &Use, exposure: Exposure) -> u32 {
+    match use_.name {
+        "people" => 3,
+        "lifting" | "shock" | "towing" => 6,
+        _ if exposure == Exposure::Outdoors => 6,
+        _ => 12,
+    }
+}
+
+impl InService {
+    /// When the rope should next be inspected: its interval after the last inspection, or
+    /// after it was made, halved while it is being watched. A rope to cut up is due now.
+    pub fn next_inspection(&self, a: &Assessment) -> Date {
+        let last = self.last_inspected().unwrap_or(self.made);
+        let mut months = interval_months(self.use_, self.exposure);
+        match a.verdict {
+            Verdict::Discard => return last.min(a.on),
+            Verdict::Watch => months /= 2,
+            Verdict::Fit => {}
+        }
+        last.add_days((f64::from(months) * 30.44).round() as i64)
+    }
+}

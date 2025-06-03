@@ -116,3 +116,31 @@ fn verdicts_order_by_severity() {
     assert!(Verdict::Discard > Verdict::Watch && Verdict::Watch > Verdict::Fit);
     assert_eq!(Verdict::Watch.word(), "watch");
 }
+
+#[test]
+fn inspection_intervals_by_use_and_weather() {
+    use strandwright::knots;
+    use strandwright::strength::Exposure;
+    let u = |n: &str| knots::use_named(n).unwrap();
+    assert_eq!(log::interval_months(u("people"), Exposure::Stored), 3);
+    assert_eq!(log::interval_months(u("lifting"), Exposure::Sheltered), 6);
+    assert_eq!(log::interval_months(u("static"), Exposure::Outdoors), 6);
+    assert_eq!(log::interval_months(u("static"), Exposure::Sheltered), 12);
+}
+
+#[test]
+fn a_watched_rope_is_due_sooner() {
+    let l = log::parse(LOG).unwrap();
+    let r = &l[0];
+    let fit = r.assess(day("2024-04-03")).unwrap();
+    let next = r.next_inspection(&fit);
+    // the latest inspection on record is a year after that day's, watched: three months on
+    let watched = r.assess(day("2025-04-02")).unwrap();
+    assert_eq!(watched.verdict, Verdict::Watch);
+    let soon = r.next_inspection(&watched);
+    assert_eq!(day("2025-04-01").days_until(&soon), 91);
+    assert!(next > day("2025-01-01"));
+    let rotten = &l[1];
+    let a = rotten.assess(day("2025-03-02")).unwrap();
+    assert_eq!(rotten.next_inspection(&a), day("2025-03-01"));
+}
