@@ -98,6 +98,10 @@ pub struct Spec {
     pub hardness: Hardness,
     /// The yarn count to spin, tex; the usual count for the size when not given.
     pub yarn_tex: Option<f64>,
+    /// A lay angle in radians, in place of the hardness's.
+    pub lay_angle: Option<f64>,
+    /// A strand angle in radians, in place of the hardness's.
+    pub strand_angle: Option<f64>,
 }
 
 impl Spec {
@@ -116,6 +120,8 @@ impl Spec {
             diameter,
             hardness: Hardness::Medium,
             yarn_tex: None,
+            lay_angle: None,
+            strand_angle: None,
         })
     }
 
@@ -132,12 +138,25 @@ impl Spec {
 
     /// The angles the hardness sets.
     pub fn angles(&self, yarn_tex: f64) -> Result<Angles> {
-        let lay = self.hardness.lay_degrees();
+        let lay = self
+            .lay_angle
+            .unwrap_or_else(|| self.hardness.lay_degrees().to_radians());
+        let strand = self.strand_angle.unwrap_or_else(|| {
+            lay - (self.hardness.lay_degrees() - self.hardness.strand_degrees()).to_radians()
+        });
+        for (what, a) in [("lay", lay), ("strand", strand)] {
+            if !(a.is_finite() && (10f64.to_radians()..=55f64.to_radians()).contains(&a)) {
+                return Err(Error::range(format!(
+                    "a {what} angle of {:.1} degrees is outside the 10 to 55 a walk can lay",
+                    a.to_degrees()
+                )));
+            }
+        }
         Ok(Angles {
             yarn: usual_yarn_angle(self.fibre, yarn_tex)?,
-            strand: self.hardness.strand_degrees().to_radians(),
-            lay: lay.to_radians(),
-            cable: (lay - 4.0).to_radians(),
+            strand,
+            lay,
+            cable: lay - 4f64.to_radians(),
         })
     }
 }

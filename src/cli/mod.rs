@@ -462,6 +462,12 @@ struct RopeArgs {
     /// The hand of the finished rope: right (Z) or left (S); the usual hand when not given
     #[arg(long)]
     lay: Option<String>,
+    /// The strands' angle in the rope, degrees, in place of the hardness's
+    #[arg(long)]
+    lay_angle: Option<String>,
+    /// The yarns' angle at the strand's surface, degrees, in place of the hardness's
+    #[arg(long)]
+    strand_angle: Option<String>,
 }
 
 impl RopeArgs {
@@ -479,6 +485,12 @@ impl RopeArgs {
                 lay: spun::Hand::parse(h)?,
             };
         }
+        spec.lay_angle = self.lay_angle.as_deref().map(units::degrees).transpose()?;
+        spec.strand_angle = self
+            .strand_angle
+            .as_deref()
+            .map(units::degrees)
+            .transpose()?;
         if let Some(n) = self.yarns {
             spec.yarn_tex = Some(design::yarn_tex_for(&spec, n)?);
         }
@@ -683,6 +695,8 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
                     yarn: None,
                     yarns: None,
                     lay: None,
+                    lay_angle: None,
+                    strand_angle: None,
                 }),
                 _ => None,
             };

@@ -112,6 +112,8 @@ struct RawOrder {
     use_: Option<String>,
     floats: Option<bool>,
     exposure: Option<String>,
+    lay_angle: Option<String>,
+    strand_angle: Option<String>,
 }
 
 /// The ropery: its walk, its machines and its people.
@@ -314,6 +316,18 @@ fn order(o: RawOrder, own: &[&'static Fibre]) -> Result<Order> {
             lay: Hand::parse(l).map_err(tag)?,
         };
     }
+    spec.lay_angle = o
+        .lay_angle
+        .as_deref()
+        .map(units::degrees)
+        .transpose()
+        .map_err(tag)?;
+    spec.strand_angle = o
+        .strand_angle
+        .as_deref()
+        .map(units::degrees)
+        .transpose()
+        .map_err(tag)?;
     if let Some(y) = &o.yarn {
         spec.yarn_tex = Some(units::tex(y).map_err(tag)?);
     }

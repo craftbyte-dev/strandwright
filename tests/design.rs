@@ -114,3 +114,18 @@ fn sizes_out_of_reach_are_refused() {
     s.yarn_tex = Some(-5.0);
     assert!(design::design(&s).is_err());
 }
+
+#[test]
+fn angles_can_be_set_in_place_of_the_hardness() {
+    let mut s = spec(Kind::Hawser, "manila", 24.0);
+    s.lay_angle = Some(35f64.to_radians());
+    let d = design::design(&s).unwrap();
+    assert!((d.rope.angles.lay.to_degrees() - 35.0).abs() < 1e-12);
+    // the strand keeps the hardness's step below the lay
+    assert!((d.rope.angles.strand.to_degrees() - 33.0).abs() < 1e-9);
+    s.strand_angle = Some(40f64.to_radians());
+    let d = design::design(&s).unwrap();
+    assert!((d.rope.angles.strand.to_degrees() - 40.0).abs() < 1e-9);
+    s.lay_angle = Some(70f64.to_radians());
+    assert!(design::design(&s).is_err());
+}

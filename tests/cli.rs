@@ -944,3 +944,33 @@ fn every_catalogue_lists() {
     let out = ok(&["list", "uses"]);
     assert!(out.contains("people"), "{out}");
 }
+
+#[test]
+fn design_with_its_own_angles() {
+    let out = ok(&[
+        "design",
+        "--fibre",
+        "hemp",
+        "--size",
+        "20 mm",
+        "--lay-angle",
+        "36",
+        "--strand-angle",
+        "38",
+    ]);
+    assert!(out.contains("at 36.0 deg"), "{out}");
+    assert!(out.contains("yarns at 38.0 deg"), "{out}");
+    assert_eq!(
+        run(&[
+            "design",
+            "--fibre",
+            "hemp",
+            "--size",
+            "20 mm",
+            "--lay-angle",
+            "80"
+        ])
+        .0,
+        2
+    );
+}
