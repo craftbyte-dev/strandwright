@@ -503,3 +503,49 @@ pub(super) fn top_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(0)
 }
+
+pub(super) fn match_command(
+    a: &RopeArgs,
+    lay: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = units::size(&a.size)?;
+    let lay = units::read_positive(Dimension::Length, lay)?;
+    let strands = Kind::parse(&a.kind)?.strands();
+    let m = crate::measure::measure(strands, d, lay)?;
+    let mut new = a.clone();
+    new.lay_angle = Some(format!("{}", m.angle.to_degrees()));
+    let made = new.design()?;
+    let g = &made.geometry;
+    let rows = vec![
+        (
+            "old rope",
+            format!(
+                "{}, a lay in {} mm, strands at {}",
+                sys.size(d),
+                units::fixed(lay * 1e3, 0),
+                degrees_text(m.angle)
+            ),
+        ),
+        (
+            "new rope",
+            format!(
+                "{}, a lay in {} mm",
+                sys.size(g.diameter),
+                units::fixed(g.lay_length * 1e3, 0)
+            ),
+        ),
+        (
+            "matches",
+            format!(
+                "size {:+.1}%, lay {:+.1}%",
+                made.error() * 100.0,
+                (g.lay_length / lay - 1.0) * 100.0
+            ),
+        ),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    write_out(out, "\n")?;
+    design_command(&new, sys, out)
+}

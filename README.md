@@ -130,6 +130,7 @@ warning  SC-21  sunlight  polypropylene perishes in sunlight; ask for a stabilis
 | `fibre` | one fibre in full |
 | `yarn` | a yarn's size, twist angle and strength, and its strongest twist |
 | `measure` | read an existing rope's lay angle and hardness |
+| `match` | set up a new rope to an old one's size and lay |
 | `spin` | spinning yarn by hand on the walk or on a frame |
 | `design` | set up a rope for an order: yarns, twists, lay and weight |
 | `walk` | the rope a walk makes, the yarn and fibre it takes |

@@ -154,6 +154,14 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// Set up a new rope to match an old one's size and lay, as for a restoration
+    Match {
+        #[command(flatten)]
+        rope: RopeArgs,
+        /// The old rope's lay length, one turn of a strand
+        #[arg(long = "old-lay")]
+        old_lay: String,
+    },
     /// Price a rope at once from a ropery's book, without adding it to the book
     Quote {
         /// The order book whose ropery, rates and stock to use
@@ -538,6 +546,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("match", "match --fibre hemp --size \"3 in circ\" --old-lay \"2.4 in\""),
     ("quote", "quote examples/brackenholme.toml --fibre hemp --size \"20 mm\" --length \"30 m\" --count 2 --ends eye,back --eye \"300 mm\" --tarred half"),
     ("wet", "wet --fibre manila --size \"24 mm\" --length \"20 m\""),
     ("top", "top --fibre manila --size \"24 mm\" --laying \"30 rpm\""),
@@ -713,6 +722,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), files, cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Match { rope, old_lay } => match_command(&rope, &old_lay, sys, out),
         Command::Quote {
             book,
             rope,

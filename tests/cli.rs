@@ -974,3 +974,38 @@ fn design_with_its_own_angles() {
         2
     );
 }
+
+#[test]
+fn match_an_old_rope() {
+    let out = ok(&[
+        "match",
+        "--fibre",
+        "hemp",
+        "--size",
+        "3 in circ",
+        "--old-lay",
+        "2.4 in",
+    ]);
+    assert!(out.starts_with("old rope:"), "{out}");
+    let lay: f64 = out
+        .lines()
+        .find(|l| l.starts_with("matches:"))
+        .and_then(|l| l.split("lay ").nth(1))
+        .and_then(|t| t.trim_end_matches('%').parse().ok())
+        .unwrap();
+    assert!(lay.abs() < 3.0, "{out}");
+    assert!(out.contains("yarns a strand:"), "{out}");
+    assert_eq!(
+        run(&[
+            "match",
+            "--fibre",
+            "hemp",
+            "--size",
+            "3 in circ",
+            "--old-lay",
+            "0.5 in"
+        ])
+        .0,
+        2
+    );
+}
