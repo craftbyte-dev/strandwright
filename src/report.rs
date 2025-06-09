@@ -24,6 +24,49 @@ fn table(head: &[&str], rows: &[Vec<String>]) -> String {
 
 /// The report for a book, in a system of units.
 pub fn report(book: &Book, sys: System) -> Result<String> {
+    report_with(book, sys, &[])
+}
+
+/// Draw every order's cross section into a directory, named by order, and return the
+/// links for the report: (order, file name).
+pub fn draw_sections(
+    book: &Book,
+    sys: System,
+    dir: &std::path::Path,
+) -> Result<Vec<(String, String)>> {
+    std::fs::create_dir_all(dir).map_err(|e| crate::error::Error::io(dir, e))?;
+    let mut links = Vec::new();
+    for o in &book.orders {
+        let d = o.design()?;
+        let title = format!(
+            "{} {} {} for {}",
+            sys.size(d.geometry.diameter),
+            o.spec.fibre.name,
+            o.spec.construction.kind.name(),
+            o.id
+        );
+        let name: String =
+            o.id.chars()
+                .map(|c| {
+                    if c.is_ascii_alphanumeric() || c == '-' {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+        let file = format!("{name}.svg");
+        crate::svg::save(
+            &dir.join(&file),
+            &crate::drawings::section(&d.rope, &title)?,
+        )?;
+        links.push((o.id.clone(), file));
+    }
+    Ok(links)
+}
+
+/// The report, each order's section linked from its drawing where one is given.
+pub fn report_with(book: &Book, sys: System, drawings: &[(String, String)]) -> Result<String> {
     let r = &book.ropery;
     let mut s = String::new();
     let (l, m, f) = (Dimension::Length, Dimension::Mass, Dimension::Force);
@@ -66,6 +109,9 @@ pub fn report(book: &Book, sys: System) -> Result<String> {
         let st = crate::strength::breaking_force(&d.rope)?.force;
         let guide = crate::strength::guide(d.rope.fibre, d.rope.construction.kind, g.diameter)?;
         let _ = writeln!(s, "### {} for {}\n", o.id, o.customer);
+        if let Some((_, file)) = drawings.iter().find(|(id, _)| *id == o.id) {
+            let _ = writeln!(s, "![{} cut square]({file})\n", o.id);
+        }
         let _ = writeln!(s, "- {}", d.rope.construction.describe());
         let _ = writeln!(
             s,

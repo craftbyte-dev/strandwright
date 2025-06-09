@@ -445,12 +445,16 @@ pub(super) fn check_command(
 
 pub(super) fn report_command(
     path: &std::path::Path,
-    output: Option<&std::path::Path>,
+    (output, drawings): (Option<&std::path::Path>, Option<&std::path::Path>),
     imperial: bool,
     out: &mut dyn Write,
 ) -> Result<u8> {
     let (b, sys) = open(path, imperial)?;
-    let text = crate::report::report(&b, sys)?;
+    let links = match drawings {
+        Some(dir) => crate::report::draw_sections(&b, sys, dir)?,
+        None => Vec::new(),
+    };
+    let text = crate::report::report_with(&b, sys, &links)?;
     match output {
         Some(p) => {
             std::fs::write(p, &text).map_err(|e| Error::io(p, e))?;

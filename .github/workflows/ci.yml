@@ -101,7 +101,7 @@ jobs:
           expect 0 $sw schedule examples/wrenhaven.toml --svg drawings/wrenhaven-schedule.svg
           expect 0 $sw cost examples/wrenhaven.toml
           expect 3 $sw check examples/wrenhaven.toml
-          expect 0 $sw report examples/wrenhaven.toml --output drawings/wrenhaven.md
+          expect 0 $sw report examples/wrenhaven.toml --output drawings/wrenhaven/report.md --drawings drawings/wrenhaven
           expect 3 $sw schedule examples/saltcote.toml --from 2025-08-04
           expect 0 $sw breaks examples/brackenholme-breaks.csv
           expect 3 $sw breaks examples/brackenholme-breaks.csv --fibre manila --size "24 mm"

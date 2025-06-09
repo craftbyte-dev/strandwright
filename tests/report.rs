@@ -69,3 +69,32 @@ fn the_report_goes_to_a_file() {
         2
     );
 }
+
+#[test]
+fn the_report_links_a_drawing_for_every_order() {
+    let dir = std::env::temp_dir().join(format!(
+        "strandwright-report-drawings-{}",
+        std::process::id()
+    ));
+    let out_md =
+        std::env::temp_dir().join(format!("strandwright-report-{}.md", std::process::id()));
+    common::ok(&[
+        "report",
+        &example("wrenhaven.toml"),
+        "--drawings",
+        dir.to_str().unwrap(),
+        "--output",
+        out_md.to_str().unwrap(),
+    ]);
+    let text = std::fs::read_to_string(&out_md).unwrap();
+    for id in ["MR-1", "MR-2", "MR-3", "MR-4"] {
+        assert!(
+            text.contains(&format!("![{id} cut square]({id}.svg)")),
+            "{id}: {text}"
+        );
+        let svg = std::fs::read_to_string(dir.join(format!("{id}.svg"))).unwrap();
+        assert!(svg.contains(&format!("for {id}")), "{svg}");
+    }
+    let plain = common::ok(&["report", &example("wrenhaven.toml")]);
+    assert!(!plain.contains("cut square]("), "{plain}");
+}

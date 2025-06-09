@@ -123,6 +123,9 @@ enum Command {
         /// Write it to this file rather than the screen
         #[arg(long)]
         output: Option<std::path::PathBuf>,
+        /// Draw each order's cross section into this directory and link it
+        #[arg(long)]
+        drawings: Option<std::path::PathBuf>,
     },
     /// Explain a word of the trade and how the sums treat it; the list of topics when alone
     Explain {
@@ -681,9 +684,16 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Info { book, json: false } => info_command(&book, cli.imperial, out),
         Command::Plan { book, csv } => plan_command(&book, csv.as_deref(), cli.imperial, out),
         Command::Check { book } => check_command(&book, cli.imperial, out),
-        Command::Report { book, output } => {
-            report_command(&book, output.as_deref(), cli.imperial, out)
-        }
+        Command::Report {
+            book,
+            output,
+            drawings,
+        } => report_command(
+            &book,
+            (output.as_deref(), drawings.as_deref()),
+            cli.imperial,
+            out,
+        ),
         Command::Log { log, on, rope, due } => match due {
             Some(d) => due_command(&log, &d, out),
             None => log_command(&log, on.as_deref(), rope.as_deref(), sys, out),
