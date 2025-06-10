@@ -236,3 +236,66 @@ pub fn schedule_chart(title: &str, bars: &[Bar], day_hours: f64) -> String {
     );
     d.finish()
 }
+
+/// The runs laid out along the walk, as an SVG document: each run a bar the walk's length,
+/// its ropes in turn from the head, the waste at each end in grey and the walk left over in
+/// white. A run longer than the walk runs off the end in red.
+pub fn walk_layout(title: &str, runs: &[crate::plan::Run], walk: &crate::walk::Walk) -> String {
+    let width = 760.0;
+    let left = 60.0;
+    let row = 30.0;
+    let height = 80.0 + row * runs.len() as f64;
+    let longest = runs.iter().map(|r| r.drawn).fold(walk.length, f64::max);
+    let scale = (width - left - 30.0) / longest;
+    let mut d = Drawing::new(width, height);
+    d.text(width / 2.0, 24.0, title, 15.0, "middle");
+    let top = 46.0;
+    let end = left + walk.length * scale;
+    d.line(
+        end,
+        top - 8.0,
+        end,
+        top + row * runs.len() as f64,
+        "#444444",
+        1.5,
+    );
+    d.text(end, top - 12.0, "foot of the walk", 10.0, "end");
+    for (i, run) in runs.iter().enumerate() {
+        let y = top + row * i as f64 + 5.0;
+        let h = row - 10.0;
+        d.text(left - 8.0, y + h * 0.75, &format!("{}", i + 1), 11.0, "end");
+        d.rect(left, y, walk.length * scale, h, "#ffffff", "#bbbbbb");
+        let drawn_per_rope = (run.drawn - 2.0 * walk.end_waste) / run.rope.max(1e-9);
+        let mut x = left;
+        d.rect(x, y, walk.end_waste * scale, h, "#cccccc", "none");
+        x += walk.end_waste * scale;
+        for (k, p) in run.pieces.iter().enumerate() {
+            let w = p.cut * drawn_per_rope * scale;
+            let fill = if run.too_long(walk) {
+                "#b03030"
+            } else {
+                COLOURS[k % COLOURS.len()]
+            };
+            d.rect(x, y, w, h, fill, "#ffffff");
+            if w > 40.0 {
+                d.text(
+                    x + w / 2.0,
+                    y + h * 0.7,
+                    &format!("{}/{}", p.order, p.number),
+                    10.0,
+                    "middle",
+                );
+            }
+            x += w + crate::plan::CUT_ALLOWANCE * drawn_per_rope * scale;
+        }
+        d.rect(
+            left + (run.drawn - walk.end_waste) * scale,
+            y,
+            walk.end_waste * scale,
+            h,
+            "#cccccc",
+            "none",
+        );
+    }
+    d.finish()
+}

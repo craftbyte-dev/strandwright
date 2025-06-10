@@ -97,7 +97,7 @@ jobs:
             expect 0 $sw report "$book" --output "drawings/$name.md"
           done
           expect 0 $sw info examples/wrenhaven.toml
-          expect 0 $sw plan examples/wrenhaven.toml
+          expect 0 $sw plan examples/wrenhaven.toml --svg drawings/wrenhaven-walk.svg
           expect 0 $sw schedule examples/wrenhaven.toml --svg drawings/wrenhaven-schedule.svg
           expect 0 $sw cost examples/wrenhaven.toml
           expect 3 $sw check examples/wrenhaven.toml

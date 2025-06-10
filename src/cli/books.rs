@@ -129,7 +129,7 @@ pub(super) fn make_text(d: &crate::design::Design, sys: System) -> String {
 
 pub(super) fn plan_command(
     path: &std::path::Path,
-    csv: Option<&std::path::Path>,
+    (csv, svg): (Option<&std::path::Path>, Option<&std::path::Path>),
     imperial: bool,
     out: &mut dyn Write,
 ) -> Result<u8> {
@@ -203,6 +203,10 @@ pub(super) fn plan_command(
             &rows,
         )?;
         write_out(out, &format!("\nruns written to {}\n", p.display()))?;
+    }
+    if let Some(p) = svg {
+        let title = format!("{}: runs of the walk", b.ropery.name);
+        crate::svg::save(p, &crate::drawings::walk_layout(&title, &runs, w))?;
     }
     let m = Dimension::Mass;
     let mut n = Table::new(&["fibre", "yarn", "fibre", "held", "to buy"]);

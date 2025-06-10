@@ -59,6 +59,9 @@ enum Command {
         /// Also write the runs to this CSV file, lengths in metres
         #[arg(long)]
         csv: Option<std::path::PathBuf>,
+        /// Also draw the runs along the walk to this SVG file
+        #[arg(long)]
+        svg: Option<std::path::PathBuf>,
     },
     /// When each run is spun, laid and finished, and which orders will be late
     Schedule {
@@ -682,7 +685,9 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             Ok(0)
         }
         Command::Info { book, json: false } => info_command(&book, cli.imperial, out),
-        Command::Plan { book, csv } => plan_command(&book, csv.as_deref(), cli.imperial, out),
+        Command::Plan { book, csv, svg } => {
+            plan_command(&book, (csv.as_deref(), svg.as_deref()), cli.imperial, out)
+        }
         Command::Check { book } => check_command(&book, cli.imperial, out),
         Command::Report {
             book,

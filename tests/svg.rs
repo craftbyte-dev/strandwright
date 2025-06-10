@@ -262,3 +262,27 @@ fn a_chart_with_no_bars_still_draws() {
     let s = strandwright::drawings::schedule_chart("empty", &[], 8.0);
     assert!(s.contains("empty") && s.contains("day 1"));
 }
+
+#[test]
+fn the_walk_layout_shows_every_rope() {
+    let path = temp("walk.svg");
+    let book = format!("{}/examples/brackenholme.toml", env!("CARGO_MANIFEST_DIR"));
+    common::ok(&["plan", &book, "--svg", path.to_str().unwrap()]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert!(s.contains("foot of the walk"));
+    assert!(s.contains(">BH-104/3<"), "{s}");
+    assert!(!s.contains("#b03030"));
+    let dir = std::env::temp_dir().join(format!("strandwright-walk-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let long = dir.join("long.toml");
+    std::fs::write(&long, "[ropery]\nname = \"R\"\nwalk = \"100 m\"\n[[order]]\nid = \"L1\"\ncustomer = \"c\"\nfibre = \"hemp\"\nsize = \"16 mm\"\nlength = \"200 m\"\n").unwrap();
+    let red = temp("walk-long.svg");
+    let (code, _) = common::run(&[
+        "plan",
+        long.to_str().unwrap(),
+        "--svg",
+        red.to_str().unwrap(),
+    ]);
+    assert_eq!(code, 3);
+    assert!(std::fs::read_to_string(&red).unwrap().contains("#b03030"));
+}
