@@ -286,3 +286,15 @@ fn the_walk_layout_shows_every_rope() {
     assert_eq!(code, 3);
     assert!(std::fs::read_to_string(&red).unwrap().contains("#b03030"));
 }
+
+#[test]
+fn breaks_draws_a_weibull_plot() {
+    let path = temp("weibull.svg");
+    let record = format!(
+        "{}/examples/brackenholme-breaks.csv",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    common::ok(&["breaks", &record, "--svg", path.to_str().unwrap()]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert!(s.contains(">breaks<") && s.contains(">fit<"), "{s}");
+}

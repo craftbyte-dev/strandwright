@@ -163,3 +163,30 @@ fn a_verdict_against_a_minimum() {
     // the splice break of 33.5 kN does not count against the rope
     assert!(breaks::verdict(&t, 34_000.0).every_break);
 }
+
+#[test]
+fn weibull_points_lie_on_the_fitted_line_for_a_weibull_sample() {
+    let (m, eta) = (15.0f64, 30_000.0f64);
+    let loads: Vec<f64> = (1..=10)
+        .map(|i| {
+            let f = (i as f64 - 0.3) / 10.4;
+            eta * (-(1.0f64 - f).ln()).powf(1.0 / m)
+        })
+        .collect();
+    for (x, y) in breaks::weibull_points(&loads) {
+        assert!((y - m * (x - eta.ln())).abs() < 1e-9);
+    }
+    let svg = breaks::weibull_chart("plot", &loads).unwrap();
+    assert_eq!(svg.matches("<polyline").count(), 2);
+    assert!(breaks::weibull_chart("plot", &[1.0, 2.0]).is_err());
+}
+
+#[test]
+fn weibull_points_rise_in_both_directions_whatever_the_order_given() {
+    let pts = breaks::weibull_points(&[42.0, 38.0, 40.0, 39.5, 41.0]);
+    assert_eq!(pts.len(), 5);
+    for w in pts.windows(2) {
+        assert!(w[1].0 >= w[0].0 && w[1].1 > w[0].1, "{pts:?}");
+    }
+    assert!((pts[0].0 - 38f64.ln()).abs() < 1e-12);
+}

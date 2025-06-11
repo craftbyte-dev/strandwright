@@ -338,3 +338,33 @@ pub fn verdict(tests: &[Test], minimum: f64) -> Verdict {
         short,
     }
 }
+
+/// The points of a Weibull plot for some loads: the log of each load against the log of the
+/// log of its median rank's survival, which a Weibull distribution draws as a straight line.
+pub fn weibull_points(loads: &[f64]) -> Vec<(f64, f64)> {
+    let mut sorted = loads.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let n = sorted.len() as f64;
+    sorted
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let f = (i as f64 + 1.0 - 0.3) / (n + 0.4);
+            (v.ln(), (-(1.0 - f).ln()).ln())
+        })
+        .collect()
+}
+
+/// A Weibull plot of the free breaks as an SVG document, with the fitted line.
+pub fn weibull_chart(title: &str, loads: &[f64]) -> Result<String> {
+    let w = Weibull::fit(loads)?;
+    let pts = weibull_points(loads);
+    let (x0, x1) = (pts[0].0, pts[pts.len() - 1].0);
+    let line = |x: f64| w.shape * (x - w.scale.ln());
+    let mut chart =
+        crate::svg::Chart::new(title, "log of the breaking load, N", "log log of survival");
+    chart.y_from_zero = false;
+    chart.add("breaks", pts);
+    chart.add("fit", vec![(x0, line(x0)), (x1, line(x1))]);
+    Ok(chart.render())
+}

@@ -225,6 +225,7 @@ pub(super) fn breaks_command(
     path: &std::path::Path,
     minimum: Option<&str>,
     rope: Option<&RopeArgs>,
+    svg: Option<&std::path::Path>,
     sys: System,
     out: &mut dyn Write,
 ) -> Result<u8> {
@@ -260,6 +261,10 @@ pub(super) fn breaks_command(
         ));
     }
     let free = breaks::loads_at(&tests, Place::Free);
+    if let Some(p) = svg {
+        let chart = breaks::weibull_chart(&format!("breaks from {}", path.display()), &free)?;
+        crate::svg::save(p, &chart)?;
+    }
     if let Ok(w) = Weibull::fit(&free) {
         rows.push((
             "weibull",

@@ -103,6 +103,9 @@ enum Command {
         /// hawser, shroud or cable
         #[arg(long, default_value = "hawser")]
         kind: String,
+        /// Draw a Weibull plot of the free breaks to this SVG file
+        #[arg(long)]
+        svg: Option<std::path::PathBuf>,
     },
     /// The ropes in service and their inspections: fit, to watch, or to cut up; exits 3 when
     /// one should be cut up
@@ -709,6 +712,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             fibre,
             size,
             kind,
+            svg,
         } => {
             let rope = match (fibre, size) {
                 (Some(fibre), Some(size)) => Some(RopeArgs {
@@ -724,7 +728,14 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
                 }),
                 _ => None,
             };
-            breaks_command(&record, minimum.as_deref(), rope.as_ref(), sys, out)
+            breaks_command(
+                &record,
+                minimum.as_deref(),
+                rope.as_ref(),
+                svg.as_deref(),
+                sys,
+                out,
+            )
         }
         Command::Cost { book } => cost_command(&book, cli.imperial, out),
         Command::Schedule {
