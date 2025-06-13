@@ -1009,3 +1009,23 @@ fn match_an_old_rope() {
         2
     );
 }
+
+#[test]
+fn weigh_a_coil_or_find_its_length() {
+    let out = ok(&[
+        "weigh",
+        "--fibre",
+        "manila",
+        "--mass",
+        "84 kg",
+        "--length",
+        "120 fathom",
+    ]);
+    assert!(out.contains("nearest stock 24.0 mm"), "{out}");
+    let out = ok(&[
+        "weigh", "--fibre", "manila", "--mass", "84 kg", "--size", "24 mm",
+    ]);
+    let held = common::number_after(&out, "holds");
+    assert!((200.0..240.0).contains(&held), "{out}");
+    assert_eq!(run(&["weigh", "--fibre", "manila", "--mass", "84 kg"]).0, 2);
+}

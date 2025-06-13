@@ -95,3 +95,44 @@ pub fn choose(job: &Job, sys: System) -> Result<(Candidate, Vec<Candidate>)> {
     let hi = (i + 2).min(all.len());
     Ok((all[i].clone(), all[lo..hi].to_vec()))
 }
+
+/// The diameter of a rope of a fibre, construction and hardness that weighs a mass in
+/// kilograms a metre, found by halving the range of sizes. Whole yarns make the weight rise
+/// in small steps, so the answer is good to about one yarn.
+pub fn size_for_weight(
+    fibre: &'static Fibre,
+    kind: Kind,
+    hardness: Hardness,
+    per_metre: f64,
+) -> Result<f64> {
+    positive("a weight a metre", per_metre)?;
+    let weight = |d: f64| -> Result<f64> {
+        let mut spec = Spec::new(kind, fibre, d)?;
+        spec.hardness = hardness;
+        Ok(design::design(&spec)?.geometry.mass)
+    };
+    let (mut lo, mut hi) = (0.003, 0.24);
+    if per_metre < weight(lo)? || per_metre > weight(hi)? {
+        return Err(Error::range(format!(
+            "{:.3} kg a metre is outside the {} ropes a walk lays",
+            per_metre, fibre.name
+        )));
+    }
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if weight(mid)? < per_metre {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(0.5 * (lo + hi))
+}
+
+/// The stock size nearest a diameter in a system.
+pub fn nearest_stock(diameter: f64, sys: System) -> f64 {
+    stock_sizes(sys)
+        .into_iter()
+        .min_by(|a, b| (a - diameter).abs().total_cmp(&(b - diameter).abs()))
+        .expect("there are stock sizes")
+}

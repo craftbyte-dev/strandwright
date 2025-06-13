@@ -142,6 +142,7 @@ warning  SC-21  sunlight  polypropylene perishes in sunlight; ask for a stabilis
 | `stretch` | load against extension, energy, a caught fall |
 | `size` | the smallest stock rope for a working load |
 | `wet` | how much a rope draws up and swells when soaked |
+| `weigh` | a rope's size from its weight, or the length in a weight |
 | `compare` | every fibre side by side |
 | `knots` | knots and splices and the strength they keep |
 | `braid` | a braided or plaited rope beside a laid one |

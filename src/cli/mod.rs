@@ -163,6 +163,27 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// A rope's size from the weight of a length of it, or the length in a weight of rope
+    Weigh {
+        /// The fibre
+        #[arg(long)]
+        fibre: String,
+        /// The weight
+        #[arg(long)]
+        mass: String,
+        /// The length that weighed it, to find the size
+        #[arg(long, conflicts_with = "size")]
+        length: Option<String>,
+        /// The rope's size, to find the length
+        #[arg(long)]
+        size: Option<String>,
+        /// hawser, shroud or cable
+        #[arg(long, default_value = "hawser")]
+        kind: String,
+        /// soft, medium or hard
+        #[arg(long, default_value = "medium")]
+        hardness: String,
+    },
     /// Set up a new rope to match an old one's size and lay, as for a restoration
     Match {
         #[command(flatten)]
@@ -555,6 +576,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("weigh", "weigh --fibre manila --mass \"84 kg\" --length \"120 fathom\""),
     ("match", "match --fibre hemp --size \"3 in circ\" --old-lay \"2.4 in\""),
     ("quote", "quote examples/brackenholme.toml --fibre hemp --size \"20 mm\" --length \"30 m\" --count 2 --ends eye,back --eye \"300 mm\" --tarred half"),
     ("wet", "wet --fibre manila --size \"24 mm\" --length \"20 m\""),
@@ -748,6 +770,23 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), files, cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Weigh {
+            fibre,
+            mass,
+            length,
+            size,
+            kind,
+            hardness,
+        } => weigh_command(
+            &fibre,
+            &mass,
+            length.as_deref(),
+            size.as_deref(),
+            &kind,
+            &hardness,
+            sys,
+            out,
+        ),
         Command::Match { rope, old_lay } => match_command(&rope, &old_lay, sys, out),
         Command::Quote {
             book,

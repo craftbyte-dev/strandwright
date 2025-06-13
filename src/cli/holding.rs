@@ -661,3 +661,79 @@ pub(super) fn wet_command(
     write_out(out, &table::pairs(&rows))?;
     Ok(0)
 }
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn weigh_command(
+    fibre_name: &str,
+    mass: &str,
+    length: Option<&str>,
+    size: Option<&str>,
+    kind: &str,
+    hardness: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let f = fibre::named(fibre_name)?;
+    let kind = Kind::parse(kind)?;
+    let hardness = Hardness::parse(hardness)?;
+    let mass = units::read_positive(Dimension::Mass, mass)?;
+    let (l, m) = (Dimension::Length, Dimension::Mass);
+    match (length, size) {
+        (Some(len), _) => {
+            let len = units::read_positive(l, len)?;
+            let d = crate::select::size_for_weight(f, kind, hardness, mass / len)?;
+            let stock = crate::select::nearest_stock(d, sys);
+            let rows = vec![
+                (
+                    "weighed",
+                    format!(
+                        "{} of {} in {}",
+                        sys.show(l, len),
+                        f.name,
+                        sys.show(m, mass)
+                    ),
+                ),
+                ("so", format!("{} a 100 m", sys.show(m, mass / len * 100.0))),
+                (
+                    "size",
+                    format!(
+                        "{} {} {}, nearest stock {}",
+                        sys.size(d),
+                        hardness.name(),
+                        kind.name(),
+                        sys.size(stock)
+                    ),
+                ),
+            ];
+            write_out(out, &table::pairs(&rows))?;
+        }
+        (None, Some(s)) => {
+            let mut spec = Spec::new(kind, f, units::size(s)?)?;
+            spec.hardness = hardness;
+            let g = crate::design::design(&spec)?.geometry;
+            let rows = vec![
+                (
+                    "rope",
+                    format!(
+                        "{} {} {}, {} a 100 m",
+                        sys.size(g.diameter),
+                        f.name,
+                        kind.name(),
+                        sys.show(m, g.mass * 100.0)
+                    ),
+                ),
+                (
+                    "holds",
+                    format!("{} in {}", sys.show(l, mass / g.mass), sys.show(m, mass)),
+                ),
+            ];
+            write_out(out, &table::pairs(&rows))?;
+        }
+        (None, None) => {
+            return Err(Error::spec(
+                "give the --length weighed, or the rope's --size",
+            ))
+        }
+    }
+    Ok(0)
+}

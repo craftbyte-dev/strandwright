@@ -78,3 +78,19 @@ fn candidates_take_the_lower_strength() {
     assert!(c.breaking <= guide + 1e-9);
     assert!((c.working - c.breaking / 5.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_rope_is_sized_from_its_weight() {
+    let f = fibre::named("manila").unwrap();
+    let d = strandwright::design::design(
+        &strandwright::design::Spec::new(Kind::Hawser, f, 0.024).unwrap(),
+    )
+    .unwrap();
+    let found =
+        select::size_for_weight(f, Kind::Hawser, Hardness::Medium, d.geometry.mass).unwrap();
+    assert!((found - 0.024).abs() < 0.0006, "{found}");
+    assert!((select::nearest_stock(found, System::Metric) - 0.024).abs() < 1e-12);
+    assert!(select::size_for_weight(f, Kind::Hawser, Hardness::Medium, 1e-6).is_err());
+    assert!(select::size_for_weight(f, Kind::Hawser, Hardness::Medium, 500.0).is_err());
+    assert!(select::size_for_weight(f, Kind::Hawser, Hardness::Medium, 0.0).is_err());
+}
