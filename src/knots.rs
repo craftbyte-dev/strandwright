@@ -186,3 +186,13 @@ pub fn use_named(name: &str) -> Result<&'static Use> {
 pub fn working_load(breaking: f64, termination: Option<&Termination>, use_: &Use) -> f64 {
     breaking * termination.map_or(1.0, |t| t.efficiency) / use_.factor
 }
+
+/// The share of its strength a rope keeps bent round a pin or sheave of a diameter: a rope
+/// bent round its own thickness keeps half, and the loss falls with the square root of the
+/// ratio of pin to rope.
+pub fn bend_efficiency(pin: f64, rope: f64) -> Result<f64> {
+    crate::error::positive("a pin diameter", pin)?;
+    crate::error::positive("a rope diameter", rope)?;
+    let ratio = pin / rope;
+    Ok((1.0 - 0.5 / ratio.sqrt()).clamp(0.0, 1.0))
+}

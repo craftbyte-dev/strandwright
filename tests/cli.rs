@@ -1029,3 +1029,17 @@ fn weigh_a_coil_or_find_its_length() {
     assert!((200.0..240.0).contains(&held), "{out}");
     assert_eq!(run(&["weigh", "--fibre", "manila", "--mass", "84 kg"]).0, 2);
 }
+
+#[test]
+fn strength_round_a_pin() {
+    let out = ok(&[
+        "strength", "--fibre", "manila", "--size", "24 mm", "--pin", "96 mm", "--use", "lifting",
+    ]);
+    assert!(
+        out.contains("bent round a 96 mm pin, 4.0 rope diameters"),
+        "{out}"
+    );
+    assert!(out.contains("75%"), "{out}");
+    let out = ok(&["explain", "bend"]);
+    assert!(out.starts_with("bend: "), "{out}");
+}

@@ -59,3 +59,16 @@ fn working_loads() {
     assert!((knots::working_load(70_000.0, None, lifting) - 10_000.0).abs() < 1e-9);
     assert!((knots::working_load(70_000.0, Some(bowline), lifting) - 6_000.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_bend_costs_less_the_bigger_the_pin() {
+    assert!((knots::bend_efficiency(0.024, 0.024).unwrap() - 0.5).abs() < 1e-12);
+    assert!((knots::bend_efficiency(0.096, 0.024).unwrap() - 0.75).abs() < 1e-12);
+    let e: Vec<f64> = [1.0, 2.0, 4.0, 8.0, 16.0]
+        .iter()
+        .map(|r| knots::bend_efficiency(r * 0.02, 0.02).unwrap())
+        .collect();
+    assert!(e.windows(2).all(|w| w[1] > w[0]));
+    assert!(knots::bend_efficiency(0.0, 0.02).is_err());
+    assert_eq!(knots::bend_efficiency(0.001, 0.02).unwrap(), 0.0);
+}

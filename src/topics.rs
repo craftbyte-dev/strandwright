@@ -119,6 +119,46 @@ nineteen chances in twenty. The factor is large for a few tests and falls toward
 testing more samples earns a higher figure from the same rope.",
     },
     Topic {
+        name: "bend",
+        summary: "what a pin or sheave costs a rope",
+        text: "A rope bent round a pin is stretched on the outside of the bend and slack on the inside, \
+so its outer yarns take more than their share and break first. Bent round its own thickness a rope keeps \
+about half its strength; the loss falls with the square root of the ratio of pin to rope, so a sheave \
+eight times the rope's diameter keeps about eight tenths.",
+    },
+    Topic {
+        name: "wet",
+        summary: "why a wet rope draws up short",
+        text: "A wet natural fibre swells across but hardly along. The yarn in each turn of each helix \
+stays the same length, so when the strands swell each turn must wind round a bigger radius and gets \
+shorter. The rope shortens by several per cent and its lay steepens; a taut rope left out in the rain \
+pulls on whatever it is made fast to. Polyester does not swell at all and nylon very little.",
+    },
+    Topic {
+        name: "grommet",
+        summary: "an endless ring laid from one strand",
+        text: "A grommet is laid from a single strand unlaid from the rope, laid back round itself three \
+times in its old lay so the ring has three strands everywhere. The ends are halved and tucked. It holds \
+as two parts of the rope, less what the join costs, and wants a ring at least three rope diameters inside \
+to lay up fair.",
+    },
+    Topic {
+        name: "top",
+        summary: "the grooved cone that lays the strands",
+        text: "The top is a cone of hard wood with a groove for each strand, set between the strands at \
+the sledge. As the laying hook turns, the strands close into rope behind it and push it up the walk, one \
+lay for each turn. The sledge is weighted so its drag keeps the strands taut, about a fiftieth of the \
+rope's strength.",
+    },
+    Topic {
+        name: "spinning",
+        summary: "spinning rope yarn by walking backwards",
+        text: "A hand spinner wraps dressed fibre round the waist, hooks a few fibres to a whirl on the \
+wheel and walks backwards down the walk paying out fibre while the wheel is turned. The twist in each \
+metre is the whirl's turns for each metre walked, so pace and wheel keep step; walking back up for the \
+next yarn takes as long again.",
+    },
+    Topic {
         name: "discard",
         summary: "when a rope in service is cut up",
         text: "A rope is cut up when rot is found in a natural fibre or heat glazing in a synthetic, when \

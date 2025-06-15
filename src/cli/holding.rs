@@ -24,6 +24,9 @@ pub(super) struct StrengthArgs {
     /// What the rope is for, to give its working load; every use when not given
     #[arg(long = "use")]
     use_: Option<String>,
+    /// A pin or sheave the rope is bent round under load, by its diameter
+    #[arg(long)]
+    pin: Option<String>,
 }
 
 pub(super) fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
@@ -105,6 +108,19 @@ pub(super) fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Writ
     let mut extra = Vec::new();
     for (name, share) in &steps {
         extra.push((name.clone(), percent(*share, 0)));
+    }
+    if let Some(p) = &a.pin {
+        let pin = units::read_positive(Dimension::Length, p)?;
+        let kept = crate::knots::bend_efficiency(pin, g.diameter)?;
+        now *= kept;
+        extra.push((
+            format!(
+                "bent round a {} mm pin, {} rope diameters",
+                units::fixed(pin * 1e3, 0),
+                units::fixed(pin / g.diameter, 1)
+            ),
+            percent(kept, 0),
+        ));
     }
     let end = a.end.as_deref().map(crate::knots::named).transpose()?;
     if let Some(e) = end {
