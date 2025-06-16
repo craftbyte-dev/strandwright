@@ -107,7 +107,8 @@ fn synthetic_splices_take_longer() {
 
 #[test]
 fn working_days_count_by_the_week() {
-    let b = example("brackenholme.toml");
+    // a ropery with no closed days, so only weekends are skipped
+    let b = book::parse("[ropery]\nname = \"R\"\nwalk = \"300 m\"\nhours = 7.5\n").unwrap();
     let r = &b.ropery;
     let mon = Date::new(2025, 5, 5).unwrap();
     // step by step and by whole weeks must agree, for every count of days up to a quarter
@@ -119,4 +120,37 @@ fn working_days_count_by_the_week() {
     }
     let far = schedule::date_at(r, mon, 1e12);
     assert!(far.year > 2025);
+}
+
+#[test]
+fn closed_days_are_skipped_and_setup_is_paid_for() {
+    let text = "[ropery]\nname = \"R\"\nwalk = \"300 m\"\nhours = 8.0\nsetup = \"1 h\"\nclosed = [\"2025-05-06\", \"2025-05-07\"]\n";
+    let b = book::parse(text).unwrap();
+    assert_eq!(b.ropery.setup, 1.0);
+    let mon = Date::new(2025, 5, 5).unwrap();
+    assert_eq!(schedule::date_at(&b.ropery, mon, 0.0), mon);
+    // the next working day after Monday is Thursday, the Tuesday and Wednesday being shut
+    assert_eq!(
+        schedule::date_at(&b.ropery, mon, 9.0),
+        Date::new(2025, 5, 8).unwrap()
+    );
+    let shut = Date::new(2025, 5, 6).unwrap();
+    assert_eq!(
+        schedule::date_at(&b.ropery, shut, 1.0),
+        Date::new(2025, 5, 8).unwrap()
+    );
+    let plain = book::parse("[ropery]\nname = \"R\"\nwalk = \"300 m\"\n").unwrap();
+    assert_eq!(plain.ropery.setup, 0.5);
+    assert!(
+        book::parse("[ropery]\nname = \"R\"\nwalk = \"300 m\"\nclosed = [\"someday\"]\n").is_err()
+    );
+}
+
+#[test]
+fn every_run_carries_its_setup() {
+    let b = example("brackenholme.toml");
+    let runs = plan::runs(&b).unwrap();
+    let w = schedule::work(&b, &runs[0]).unwrap();
+    assert_eq!(w.setup, b.ropery.setup);
+    assert!((w.walk() - (w.setup + w.drawing + w.laying + w.finishing)).abs() < 1e-12);
 }

@@ -17,6 +17,8 @@ currency = "GBP"
 overhead = 0.35
 margin = 0.15
 start = "2025-05-05"
+setup = "40 min"
+closed = ["2025-05-26"]
 
 [[stock]]
 fibre = "manila"

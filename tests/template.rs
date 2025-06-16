@@ -73,3 +73,13 @@ fn new_writes_the_template() {
     assert!(info.contains("ropery:"), "{info}");
     assert_eq!(common::run(&["new", "--name", "X", "--walk", "-3 m"]).0, 2);
 }
+
+#[test]
+fn the_template_carries_setup_and_closed_days() {
+    let text = template::order_book(&starter(System::Metric)).unwrap();
+    let b = strandwright::book::parse(&text).unwrap();
+    assert_eq!(b.ropery.setup, 0.5);
+    assert_eq!(b.ropery.closed.len(), 1);
+    assert_eq!(b.ropery.closed[0].to_string(), "2025-08-25");
+    assert!(text.contains("skipped by the schedule"));
+}

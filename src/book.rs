@@ -69,6 +69,9 @@ struct RawRopery {
     margin: Option<f64>,
     tar_price: Option<f64>,
     start: Option<String>,
+    setup: Option<String>,
+    #[serde(default)]
+    closed: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,6 +147,10 @@ pub struct Ropery {
     pub margin: f64,
     /// Price of a kilogram of tar.
     pub tar_price: f64,
+    /// Hours to rig the walk and the hooks for each run.
+    pub setup: f64,
+    /// Days the ropery is shut, which the schedule skips.
+    pub closed: Vec<Date>,
     /// The first working day of the schedule.
     pub start: Option<Date>,
 }
@@ -244,6 +251,15 @@ fn ropery(r: RawRopery) -> Result<Ropery> {
             None => 3.5,
         },
         start: r.start.as_deref().map(Date::parse).transpose()?,
+        setup: match &r.setup {
+            Some(t) => units::read(Dimension::Time, t)? / 3600.0,
+            None => 0.5,
+        },
+        closed: r
+            .closed
+            .iter()
+            .map(|d| Date::parse(d))
+            .collect::<Result<Vec<_>>>()?,
     })
 }
 

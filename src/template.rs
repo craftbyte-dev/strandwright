@@ -64,6 +64,8 @@ overhead = 0.3              # on labour
 margin = 0.2                # on cost
 tar_price = 3.5             # a kilogram of tar
 start = "2025-06-02"        # the first day of the schedule
+setup = "30 min"            # rigging the walk and the hooks for each run
+closed = ["2025-08-25"]     # days the ropery is shut, skipped by the schedule
 
 [[stock]]
 fibre = "{fibre}"

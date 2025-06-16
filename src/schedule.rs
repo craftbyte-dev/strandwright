@@ -41,12 +41,14 @@ pub struct Work {
     pub laying: f64,
     /// Cutting, whipping and splicing.
     pub finishing: f64,
+    /// Rigging the walk and the hooks before the yarns go down.
+    pub setup: f64,
 }
 
 impl Work {
     /// Hours on the walk.
     pub fn walk(&self) -> f64 {
-        self.drawing + self.laying + self.finishing
+        self.setup + self.drawing + self.laying + self.finishing
     }
 }
 
@@ -84,6 +86,7 @@ pub fn work(book: &Book, run: &Run) -> Result<Work> {
         drawing,
         laying: minutes / 60.0,
         finishing,
+        setup: r.setup,
     })
 }
 
@@ -113,11 +116,33 @@ impl Slot {
 
 /// The date an hour of work from the start falls on, counting only working days.
 pub fn date_at(ropery: &Ropery, start: Date, hours: f64) -> Date {
+    if !ropery.closed.is_empty() {
+        return date_at_closed(ropery, start, hours);
+    }
     let whole = (hours / ropery.hours - 1e-9).floor().clamp(0.0, 1e7) as i64;
     // whole weeks first, five working days to seven of the calendar, then day by day
     let mut d = start.working_day().add_days(whole / 5 * 7);
     for _ in 0..whole % 5 {
         d = d.add_days(1).working_day();
+    }
+    d
+}
+
+/// A working day on or after a date that is neither a weekend nor a closed day.
+fn open_day(ropery: &Ropery, d: Date) -> Date {
+    let mut d = d.working_day();
+    while ropery.closed.contains(&d) {
+        d = d.add_days(1).working_day();
+    }
+    d
+}
+
+/// The date an hour of work falls on with closed days to skip, day by day.
+fn date_at_closed(ropery: &Ropery, start: Date, hours: f64) -> Date {
+    let whole = (hours / ropery.hours - 1e-9).floor().clamp(0.0, 1e6) as i64;
+    let mut d = open_day(ropery, start);
+    for _ in 0..whole {
+        d = open_day(ropery, d.add_days(1));
     }
     d
 }
