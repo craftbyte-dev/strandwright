@@ -1043,3 +1043,67 @@ fn strength_round_a_pin() {
     let out = ok(&["explain", "bend"]);
     assert!(out.starts_with("bend: "), "{out}");
 }
+
+#[test]
+fn design_compares_hardness_and_construction() {
+    let out = ok(&[
+        "design",
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+        "--compare",
+        "hardness",
+    ]);
+    assert!(
+        out.starts_with("24.0 mm manila compared by hardness"),
+        "{out}"
+    );
+    for h in ["soft", "medium", "hard"] {
+        assert!(out.lines().any(|l| l.starts_with(h)), "{h}: {out}");
+    }
+    let breaks = |name: &str| -> f64 {
+        let line = out.lines().find(|l| l.starts_with(name)).unwrap();
+        line.split_whitespace().nth(6).unwrap().parse().unwrap()
+    };
+    assert!(breaks("soft") >= breaks("hard"), "{out}");
+    let out = ok(&[
+        "design",
+        "--fibre",
+        "manila",
+        "--size",
+        "40 mm",
+        "--compare",
+        "kind",
+    ]);
+    for k in ["hawser", "shroud", "cable"] {
+        assert!(out.lines().any(|l| l.starts_with(k)), "{k}: {out}");
+    }
+    assert_eq!(
+        run(&[
+            "design",
+            "--fibre",
+            "manila",
+            "--size",
+            "40 mm",
+            "--compare",
+            "colour"
+        ])
+        .0,
+        2
+    );
+    assert_eq!(
+        run(&[
+            "design",
+            "--fibre",
+            "manila",
+            "--size",
+            "40 mm",
+            "--compare",
+            "kind",
+            "--json"
+        ])
+        .0,
+        2
+    );
+}

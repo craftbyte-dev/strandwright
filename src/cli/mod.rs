@@ -334,8 +334,11 @@ enum Command {
         #[command(flatten)]
         rope: RopeArgs,
         /// Print the design as JSON
-        #[arg(long)]
+        #[arg(long, conflicts_with = "compare")]
         json: bool,
+        /// Set the order out at every hardness, or in every construction, side by side
+        #[arg(long, value_parser = ["hardness", "kind"])]
+        compare: Option<String>,
     },
     /// The rope a walk makes, or the walk a rope needs, and the yarn and fibre it takes
     Walk {
@@ -866,7 +869,14 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             let count = lays.zip(over.as_deref());
             measure_command(&size, lay.as_deref(), count, strands, sys, out)
         }
-        Command::Design { rope, json: true } => {
+        Command::Design {
+            rope,
+            compare: Some(what),
+            ..
+        } => compare_designs(&rope, &what, sys, out),
+        Command::Design {
+            rope, json: true, ..
+        } => {
             let v = crate::json::design(&rope.design()?)?;
             write_out(
                 out,
@@ -877,7 +887,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             )?;
             Ok(0)
         }
-        Command::Design { rope, json: false } => design_command(&rope, sys, out),
+        Command::Design { rope, .. } => design_command(&rope, sys, out),
         Command::Walk {
             rope,
             walk,

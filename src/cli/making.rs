@@ -549,3 +549,85 @@ pub(super) fn match_command(
     write_out(out, "\n")?;
     design_command(&new, sys, out)
 }
+
+pub(super) fn compare_designs(
+    a: &RopeArgs,
+    what: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let mut cases: Vec<(String, RopeArgs)> = Vec::new();
+    if what == "kind" {
+        for k in Kind::ALL {
+            let mut c = a.clone();
+            c.kind = k.name().to_string();
+            cases.push((k.name().to_string(), c));
+        }
+    } else {
+        for h in Hardness::ALL {
+            let mut c = a.clone();
+            c.hardness = h.name().to_string();
+            cases.push((h.name().to_string(), c));
+        }
+    }
+    let (f, m) = (Dimension::Force, Dimension::Mass);
+    let mut t = Table::new(&[
+        "",
+        "yarns",
+        "lay",
+        "a 100 m",
+        "breaks at",
+        "torque",
+        "looks",
+    ])
+    .text_columns(&[6]);
+    for (name, c) in &cases {
+        let d = match c.design() {
+            Ok(d) => d,
+            Err(e) => {
+                t.row(vec![
+                    name.clone(),
+                    "-".into(),
+                    "-".into(),
+                    "-".into(),
+                    "-".into(),
+                    "-".into(),
+                    e.to_string(),
+                ]);
+                continue;
+            }
+        };
+        let g = &d.geometry;
+        let built = crate::strength::breaking_force(&d.rope)?.force;
+        let breaking = built.min(crate::strength::guide(
+            d.rope.fibre,
+            d.rope.construction.kind,
+            g.diameter,
+        )?);
+        let torque = crate::form::torque_factor(&d.rope)?;
+        let look = crate::form::looks(crate::form::surface_yarn_degrees(&d.rope));
+        t.row(vec![
+            name.clone(),
+            d.rope.yarns.to_string(),
+            format!(
+                "{} mm",
+                units::fixed(g.cable.map_or(g.lay_length, |c| c.lay) * 1e3, 0)
+            ),
+            sys.show(m, g.mass * 100.0),
+            sys.show(f, breaking),
+            units::fixed(torque, 3),
+            look.split(':').next().unwrap_or(look).to_string(),
+        ]);
+    }
+    let first = a.design()?;
+    write_out(
+        out,
+        &format!(
+            "{} {} compared by {what}\n\n",
+            sys.size(first.wanted),
+            first.rope.fibre.name
+        ),
+    )?;
+    write_out(out, &t.render())?;
+    Ok(0)
+}
