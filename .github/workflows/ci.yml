@@ -102,6 +102,11 @@ jobs:
           expect 0 $sw cost examples/wrenhaven.toml
           expect 3 $sw check examples/wrenhaven.toml
           expect 0 $sw report examples/wrenhaven.toml --output drawings/wrenhaven/report.md --drawings drawings/wrenhaven
+          expect 0 $sw plan examples/thornbury.toml --svg drawings/thornbury-walk.svg
+          expect 0 $sw schedule examples/thornbury.toml --svg drawings/thornbury-schedule.svg
+          expect 0 $sw cost examples/thornbury.toml
+          expect 3 $sw check examples/thornbury.toml
+          expect 0 $sw info examples/thornbury.toml --json
           expect 3 $sw schedule examples/saltcote.toml --from 2025-08-04
           expect 0 $sw breaks examples/brackenholme-breaks.csv --svg drawings/weibull.svg
           expect 3 $sw breaks examples/brackenholme-breaks.csv --fibre manila --size "24 mm"

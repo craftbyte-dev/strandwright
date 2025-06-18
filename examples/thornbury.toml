@@ -1,0 +1,316 @@
+# Thornbury Rope Co-operative: a members' ropewalk of 260 metres laying for local trades, with
+# its own tested hemp. Generated from a seed by the build's genbook.py, so it is busy but even.
+
+[ropery]
+name = "Thornbury Rope Co-operative"
+walk = "260 m"
+end_waste = "1.5 m"
+forming = "55 rpm"
+laying = "35 rpm"
+spinners = 2
+spin_per_hour = "22 kg"
+hours = 7.5
+crew = 4
+wage = 15.90
+currency = "GBP"
+overhead = 0.25
+margin = 0.12
+tar_price = 3.80
+start = "2025-06-02"
+setup = "35 min"
+closed = ["2025-08-25"]
+
+[[fibre]]
+name = "thornbury hemp"
+like = "hemp"
+tenacity = "38 cN/tex"
+elongation = "2.2%"
+guide = 62.0
+note = "the co-operative's own dew retted hemp, tested on its bed in spring 2025"
+
+[[stock]]
+fibre = "thornbury hemp"
+held = "500 kg"
+price = 6.90
+
+[[stock]]
+fibre = "manila"
+held = "700 kg"
+price = 4.70
+
+[[stock]]
+fibre = "sisal"
+held = "400 kg"
+price = 2.30
+
+[[stock]]
+fibre = "polyester"
+held = "600 kg"
+price = 5.10
+
+[[stock]]
+fibre = "nylon"
+held = "300 kg"
+price = 6.60
+
+[[stock]]
+fibre = "polypropylene"
+held = "500 kg"
+price = 2.00
+
+[[order]]
+id = "TH-01"
+customer = "Rookery Scout Group"
+fibre = "polypropylene"
+size = "20 mm"
+length = "25 m"
+count = 6
+due = "2025-06-08"
+ends = ["eye", "back"]
+eye = "250 mm"
+
+[[order]]
+id = "TH-02"
+customer = "Pellow Boatyard"
+fibre = "sisal"
+size = "8 mm"
+length = "30 m"
+count = 1
+due = "2025-06-13"
+
+[[order]]
+id = "TH-03"
+customer = "Pellow Boatyard"
+fibre = "manila"
+size = "10 mm"
+length = "50 m"
+count = 1
+due = "2025-06-12"
+tarred = "light"
+load = "1 kN"
+use = "static"
+
+[[order]]
+id = "TH-04"
+customer = "Brindlecombe Stables"
+fibre = "thornbury hemp"
+size = "16 mm"
+length = "50 m"
+count = 2
+due = "2025-06-17"
+
+[[order]]
+id = "TH-05"
+customer = "Thornbury Sailing Club"
+fibre = "sisal"
+size = "28 mm"
+length = "40 m"
+count = 3
+due = "2025-06-19"
+ends = ["eye", "back"]
+eye = "250 mm"
+
+[[order]]
+id = "TH-06"
+customer = "Tidewell Oyster Fishery"
+fibre = "thornbury hemp"
+size = "20 mm"
+length = "60 m"
+count = 2
+due = "2025-06-23"
+ends = ["eye", "back"]
+eye = "250 mm"
+load = "3 kN"
+use = "static"
+
+[[order]]
+id = "TH-07"
+customer = "Brindlecombe Stables"
+fibre = "manila"
+size = "12 mm"
+length = "50 m"
+count = 6
+due = "2025-06-23"
+ends = ["eye", "back"]
+eye = "250 mm"
+tarred = "light"
+
+[[order]]
+id = "TH-08"
+customer = "Coldharbour Farm"
+fibre = "thornbury hemp"
+size = "10 mm"
+length = "20 m"
+count = 1
+due = "2025-06-25"
+ends = ["eye", "back"]
+eye = "250 mm"
+
+[[order]]
+id = "TH-09"
+customer = "Brindlecombe Stables"
+fibre = "sisal"
+size = "24 mm"
+length = "25 m"
+count = 1
+due = "2025-06-30"
+
+[[order]]
+id = "TH-10"
+customer = "Pellow Boatyard"
+fibre = "polypropylene"
+size = "20 mm"
+length = "60 m"
+count = 1
+due = "2025-06-27"
+load = "1 kN"
+use = "static"
+
+[[order]]
+id = "TH-11"
+customer = "Tidewell Oyster Fishery"
+fibre = "polyester"
+size = "12 mm"
+length = "100 m"
+count = 1
+due = "2025-07-01"
+ends = ["eye", "back"]
+eye = "250 mm"
+
+[[order]]
+id = "TH-12"
+customer = "Brindlecombe Stables"
+fibre = "nylon"
+size = "10 mm"
+length = "100 m"
+count = 1
+due = "2025-07-01"
+
+[[order]]
+id = "TH-13"
+customer = "Pellow Boatyard"
+fibre = "nylon"
+size = "14 mm"
+length = "20 m"
+count = 6
+due = "2025-07-06"
+
+[[order]]
+id = "TH-14"
+customer = "Coldharbour Farm"
+fibre = "polyester"
+size = "12 mm"
+length = "80 m"
+count = 1
+due = "2025-07-05"
+
+[[order]]
+id = "TH-15"
+customer = "Pellow Boatyard"
+fibre = "nylon"
+size = "16 mm"
+length = "25 m"
+count = 2
+due = "2025-07-08"
+load = "1.5 kN"
+use = "static"
+
+[[order]]
+id = "TH-16"
+customer = "Brindlecombe Stables"
+fibre = "nylon"
+size = "16 mm"
+length = "20 m"
+count = 2
+due = "2025-07-08"
+ends = ["eye", "back"]
+eye = "250 mm"
+
+[[order]]
+id = "TH-17"
+customer = "Hollins Climbing Wall"
+fibre = "thornbury hemp"
+size = "28 mm"
+length = "30 m"
+count = 1
+due = "2025-07-14"
+load = "1.5 kN"
+use = "static"
+
+[[order]]
+id = "TH-18"
+customer = "Thornbury Sailing Club"
+fibre = "polypropylene"
+size = "10 mm"
+length = "40 m"
+count = 2
+due = "2025-07-18"
+load = "3 kN"
+use = "static"
+
+[[order]]
+id = "TH-19"
+customer = "Thornbury Sailing Club"
+fibre = "manila"
+size = "8 mm"
+length = "10 m"
+count = 1
+due = "2025-07-16"
+tarred = "light"
+load = "2 kN"
+use = "static"
+
+[[order]]
+id = "TH-20"
+customer = "Saint Brannoc Lifeboat Guild"
+fibre = "sisal"
+size = "18 mm"
+length = "10 m"
+count = 6
+due = "2025-07-21"
+ends = ["eye", "back"]
+eye = "250 mm"
+
+[[order]]
+id = "TH-21"
+customer = "Hollins Climbing Wall"
+fibre = "thornbury hemp"
+size = "12 mm"
+length = "50 m"
+count = 3
+due = "2025-07-24"
+
+[[order]]
+id = "TH-22"
+customer = "Marram Dunes Trust"
+fibre = "nylon"
+size = "28 mm"
+length = "100 m"
+count = 6
+due = "2025-07-23"
+ends = ["eye", "back"]
+eye = "250 mm"
+
+[[order]]
+id = "TH-23"
+customer = "Rookery Scout Group"
+fibre = "thornbury hemp"
+size = "12 mm"
+length = "15 m"
+count = 1
+due = "2025-07-27"
+ends = ["eye", "back"]
+eye = "250 mm"
+load = "3 kN"
+use = "static"
+
+[[order]]
+id = "TH-24"
+customer = "Coldharbour Farm"
+fibre = "thornbury hemp"
+size = "20 mm"
+length = "10 m"
+count = 6
+due = "2025-07-26"
+load = "3 kN"
+use = "static"
