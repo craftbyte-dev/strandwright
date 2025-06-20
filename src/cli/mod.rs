@@ -62,6 +62,9 @@ enum Command {
         /// Also draw the runs along the walk to this SVG file
         #[arg(long)]
         svg: Option<std::path::PathBuf>,
+        /// Print the plan as JSON instead
+        #[arg(long)]
+        json: bool,
     },
     /// When each run is spun, laid and finished, and which orders will be late
     Schedule {
@@ -76,6 +79,9 @@ enum Command {
         /// Also draw the schedule to this SVG file
         #[arg(long)]
         svg: Option<std::path::PathBuf>,
+        /// Print the schedule as JSON instead
+        #[arg(long)]
+        json: bool,
     },
     /// What each order costs to make and what to charge for it
     Cost {
@@ -628,6 +634,13 @@ pub fn command_names() -> Vec<String> {
         .collect()
 }
 
+/// Print a JSON value, pretty, with a closing newline.
+fn print_json(v: &serde_json::Value, out: &mut dyn Write) -> Result<u8> {
+    let text = serde_json::to_string_pretty(v).expect("a JSON value prints");
+    write_out(out, &format!("{text}\n"))?;
+    Ok(0)
+}
+
 /// Write text to the output, turning a failed write into an error.
 pub(crate) fn write_out(out: &mut dyn Write, text: &str) -> Result<()> {
     out.write_all(text.as_bytes())
@@ -713,7 +726,23 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             Ok(0)
         }
         Command::Info { book, json: false } => info_command(&book, cli.imperial, out),
-        Command::Plan { book, csv, svg } => {
+        Command::Plan {
+            book, json: true, ..
+        } => {
+            let v = crate::json::plan(&crate::book::read(&book)?)?;
+            print_json(&v, out)
+        }
+        Command::Schedule {
+            book,
+            from,
+            json: true,
+            ..
+        } => {
+            let from = from.as_deref().map(crate::date::Date::parse).transpose()?;
+            let v = crate::json::schedule(&crate::book::read(&book)?, from)?;
+            print_json(&v, out)
+        }
+        Command::Plan { book, csv, svg, .. } => {
             plan_command(&book, (csv.as_deref(), svg.as_deref()), cli.imperial, out)
         }
         Command::Check { book } => check_command(&book, cli.imperial, out),
@@ -768,6 +797,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             from,
             csv,
             svg,
+            ..
         } => {
             let files = (csv.as_deref(), svg.as_deref());
             schedule_command(&book, from.as_deref(), files, cli.imperial, out)

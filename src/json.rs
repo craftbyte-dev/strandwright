@@ -87,3 +87,63 @@ pub fn book(b: &Book) -> Result<Value> {
         "orders": orders,
     }))
 }
+
+/// The plan of a book as JSON: every run with its pieces, and the fibre each fibre needs.
+pub fn plan(b: &Book) -> Result<Value> {
+    let runs = crate::plan::runs(b)?;
+    let list: Vec<Value> = runs
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let pieces: Vec<Value> = r
+                .pieces
+                .iter()
+                .map(|p| json!({"order": p.order, "rope": p.number, "cut_m": sig(p.cut, 6)}))
+                .collect();
+            json!({
+                "run": i + 1,
+                "fibre": r.design.rope.fibre.name,
+                "diameter_m": sig(r.design.geometry.diameter, 6),
+                "laid_m": sig(r.rope, 6),
+                "drawn_m": sig(r.drawn, 6),
+                "too_long": r.too_long(&b.ropery.walk),
+                "pieces": pieces,
+            })
+        })
+        .collect();
+    let needs: Vec<Value> = crate::plan::needs(b, &runs)
+        .iter()
+        .map(|n| {
+            json!({
+                "fibre": n.fibre.name,
+                "yarn_kg": sig(n.yarn, 5),
+                "fibre_kg": sig(n.fibre_mass, 5),
+                "held_kg": sig(n.held, 6),
+                "to_buy_kg": sig(n.short(), 5),
+            })
+        })
+        .collect();
+    Ok(json!({"walk_m": sig(b.ropery.walk.length, 6), "runs": list, "fibre": needs}))
+}
+
+/// The schedule of a book from a start as JSON, run by run in the order they are laid.
+pub fn schedule(b: &Book, from: Option<crate::date::Date>) -> Result<Value> {
+    let runs = crate::plan::runs(b)?;
+    let slots = crate::schedule::schedule(b, &runs, from)?;
+    let list: Vec<Value> = slots
+        .iter()
+        .map(|s| {
+            json!({
+                "run": s.run + 1,
+                "orders": runs[s.run].orders(),
+                "spinning_h": sig(s.work.spinning, 4),
+                "walk_h": sig(s.work.walk(), 4),
+                "starts": s.start_date.to_string(),
+                "done": s.end_date.to_string(),
+                "due": s.due.map(|d| d.to_string()),
+                "days_late": s.late(),
+            })
+        })
+        .collect();
+    Ok(json!({"slots": list}))
+}

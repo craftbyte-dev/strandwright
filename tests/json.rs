@@ -50,3 +50,38 @@ fn a_book_as_json_carries_every_order() {
         serde_json::json!(["eye splice", "back splice"])
     );
 }
+
+#[test]
+fn a_plan_as_json() {
+    let out = common::ok(&["plan", &example("brackenholme.toml"), "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let runs = v["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 7);
+    let pieces: usize = runs
+        .iter()
+        .map(|r| r["pieces"].as_array().unwrap().len())
+        .sum();
+    assert_eq!(pieces, 11);
+    assert!(runs.iter().all(|r| r["too_long"] == false));
+    assert_eq!(v["fibre"].as_array().unwrap().len(), 3);
+    assert_eq!(v["walk_m"].as_f64().unwrap(), 300.0);
+}
+
+#[test]
+fn a_schedule_as_json() {
+    let out = common::ok(&["schedule", &example("brackenholme.toml"), "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let slots = v["slots"].as_array().unwrap();
+    assert_eq!(slots.len(), 7);
+    assert_eq!(slots[0]["starts"], "2025-05-05");
+    assert!(slots.iter().all(|s| s["days_late"].is_null()));
+    let out = common::ok(&[
+        "schedule",
+        &example("brackenholme.toml"),
+        "--json",
+        "--from",
+        "2025-09-01",
+    ]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert!(v["slots"][0]["days_late"].as_i64().unwrap() > 0);
+}
