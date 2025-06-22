@@ -123,3 +123,123 @@ fn spoiled_order_books_are_refused_cleanly() {
         }
     }
 }
+
+#[test]
+fn spoiled_values_in_the_later_commands_never_panic() {
+    let book = format!("{}/examples/brackenholme.toml", env!("CARGO_MANIFEST_DIR"));
+    for bad in SPOILED {
+        clean(&[
+            "grommet", "--fibre", "manila", "--size", "16 mm", "--inside", bad,
+        ]);
+        clean(&[
+            "grommet", "--fibre", "manila", "--size", bad, "--inside", "200 mm",
+        ]);
+        clean(&[
+            "serve", "--fibre", "hemp", "--size", "20 mm", "--length", bad,
+        ]);
+        clean(&[
+            "serve",
+            "--fibre",
+            "hemp",
+            "--size",
+            "20 mm",
+            "--length",
+            "1 m",
+            "--marline",
+            bad,
+        ]);
+        clean(&["top", "--fibre", "manila", "--size", bad]);
+        clean(&["top", "--fibre", "manila", "--size", "24 mm", "--walk", bad]);
+        clean(&["wet", "--fibre", "hemp", "--size", "20 mm", "--length", bad]);
+        clean(&[
+            "match",
+            "--fibre",
+            "hemp",
+            "--size",
+            "24 mm",
+            "--old-lay",
+            bad,
+        ]);
+        clean(&[
+            "match",
+            "--fibre",
+            "hemp",
+            "--size",
+            bad,
+            "--old-lay",
+            "60 mm",
+        ]);
+        clean(&[
+            "quote", &book, "--fibre", "hemp", "--size", "20 mm", "--length", bad,
+        ]);
+        clean(&[
+            "quote", &book, "--fibre", "hemp", "--size", bad, "--length", "20 m",
+        ]);
+        clean(&[
+            "weigh", "--fibre", "manila", "--mass", "80 kg", "--length", bad,
+        ]);
+        clean(&[
+            "weigh", "--fibre", "manila", "--mass", "80 kg", "--size", bad,
+        ]);
+        clean(&[
+            "strength", "--fibre", "manila", "--size", "24 mm", "--pin", bad,
+        ]);
+        clean(&[
+            "design",
+            "--fibre",
+            "manila",
+            "--size",
+            bad,
+            "--compare",
+            "hardness",
+        ]);
+        clean(&[
+            "spin", "--fibre", "hemp", "--count", "3 ktex", "--yarns", "80", "--walk", bad,
+        ]);
+    }
+    for bad in ["nan kg", "inf kg", "1e300 kg", "0 kg", "-3 kg", "1e-300 kg"] {
+        clean(&[
+            "weigh", "--fibre", "manila", "--mass", bad, "--length", "100 m",
+        ]);
+        clean(&[
+            "weigh", "--fibre", "manila", "--mass", bad, "--size", "24 mm",
+        ]);
+    }
+    for bad in ["nan m/s", "inf m/s", "0 m/s", "1e300 m/s", "-1 m/s"] {
+        clean(&[
+            "spin", "--fibre", "hemp", "--count", "3 ktex", "--pace", bad,
+        ]);
+        clean(&[
+            "spin",
+            "--fibre",
+            "hemp",
+            "--count",
+            "3 ktex",
+            "--delivery",
+            bad,
+        ]);
+    }
+    for bad in ["nan", "inf", "-5", "0", "1e300"] {
+        clean(&[
+            "design",
+            "--fibre",
+            "manila",
+            "--size",
+            "24 mm",
+            "--lay-angle",
+            bad,
+        ]);
+        clean(&[
+            "design",
+            "--fibre",
+            "manila",
+            "--size",
+            "24 mm",
+            "--strand-angle",
+            bad,
+        ]);
+        clean(&[
+            "spin", "--fibre", "hemp", "--count", "3 ktex", "--ratio", bad,
+        ]);
+    }
+}
