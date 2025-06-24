@@ -27,6 +27,9 @@ pub(super) struct StrengthArgs {
     /// A pin or sheave the rope is bent round under load, by its diameter
     #[arg(long)]
     pin: Option<String>,
+    /// How much the yarn's count varies, as 10%, for the strength at its thin places
+    #[arg(long)]
+    cv: Option<String>,
 }
 
 pub(super) fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
@@ -108,6 +111,19 @@ pub(super) fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Writ
     let mut extra = Vec::new();
     for (name, share) in &steps {
         extra.push((name.clone(), percent(*share, 0)));
+    }
+    if let Some(cv) = &a.cv {
+        let v: f64 = cv
+            .trim()
+            .strip_suffix('%')
+            .and_then(|p| p.trim().parse().ok())
+            .ok_or_else(|| Error::Parse {
+                what: "a variation as a percentage",
+                text: cv.clone(),
+            })?;
+        let kept = spun::evenness_factor(v / 100.0)?;
+        now *= kept;
+        extra.push((format!("yarn count varying {v}%"), percent(kept, 0)));
     }
     if let Some(p) = &a.pin {
         let pin = units::read_positive(Dimension::Length, p)?;

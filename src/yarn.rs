@@ -240,3 +240,22 @@ pub fn factor_from_multiplier(multiplier: f64) -> f64 {
     let tex_per_ne = 1e6 * crate::units::POUND / (840.0 * crate::units::YARD);
     multiplier / crate::units::INCH * tex_per_ne.sqrt()
 }
+
+/// The share of its mean strength a yarn of an uneven count keeps: a yarn breaks at its thin
+/// places, and over a gauge length the thinnest place is about two standard deviations below
+/// the mean count, losing that share of its fibre. `cv` is the count's coefficient of
+/// variation; a hand spun rope yarn runs 8 to 15 per cent, a frame spun one 4 to 8.
+pub fn evenness_factor(cv: f64) -> crate::error::Result<f64> {
+    if !(cv.is_finite() && (0.0..0.4).contains(&cv)) {
+        return Err(Error::range(format!(
+            "a count varying by {:.0} per cent is not a yarn",
+            cv * 100.0
+        )));
+    }
+    Ok(1.0 - 2.0 * cv)
+}
+
+/// The tex of the thinnest place in a yarn of a mean count and coefficient of variation.
+pub fn thinnest(tex: f64, cv: f64) -> crate::error::Result<f64> {
+    Ok(tex * evenness_factor(cv)?)
+}

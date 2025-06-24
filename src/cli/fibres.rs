@@ -136,6 +136,9 @@ pub(super) struct YarnArgs {
     /// Also print strength against twist, from none to a 45 degree surface angle
     #[arg(long)]
     curve: bool,
+    /// How much the count varies along the yarn, as 10%, to give the strength at its thin places
+    #[arg(long)]
+    cv: Option<String>,
 }
 
 pub(super) fn yarn_command(a: &YarnArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
@@ -195,6 +198,28 @@ pub(super) fn yarn_command(a: &YarnArgs, sys: System, out: &mut dyn Write) -> Re
         ("tenacity", sys.show(Dimension::Tenacity, y.tenacity())),
         ("breaks at", sys.show(Dimension::Force, y.breaking_force())),
     ]);
+    if let Some(cv) = &a.cv {
+        let t = cv.trim();
+        let v: f64 = t
+            .strip_suffix('%')
+            .ok_or_else(|| Error::spec("give the variation as a percentage, as 10%"))?
+            .trim()
+            .parse()
+            .map_err(|_| Error::Parse {
+                what: "a variation",
+                text: cv.clone(),
+            })?;
+        let kept = spun::evenness_factor(v / 100.0)?;
+        rows.push((
+            "thin places",
+            format!(
+                "{} at {}, so it breaks at {}",
+                sys.show(Dimension::LinearDensity, spun::thinnest(tex, v / 100.0)?),
+                percent(kept, 0),
+                sys.show(Dimension::Force, y.breaking_force() * kept)
+            ),
+        ));
+    }
     if f.is_staple() {
         rows.push((
             "strongest at",

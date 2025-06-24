@@ -177,3 +177,13 @@ fn bundles_of_filament_keep_more_strength() {
             > yarn::bundle_efficiency(fibre::named("hemp").unwrap())
     );
 }
+
+#[test]
+fn an_uneven_yarn_breaks_at_its_thin_places() {
+    assert_eq!(yarn::evenness_factor(0.0).unwrap(), 1.0);
+    assert!((yarn::evenness_factor(0.1).unwrap() - 0.8).abs() < 1e-12);
+    assert!((yarn::thinnest(3000.0, 0.05).unwrap() - 2700.0).abs() < 1e-9);
+    assert!(yarn::evenness_factor(0.5).is_err());
+    assert!(yarn::evenness_factor(-0.1).is_err());
+    assert!(yarn::evenness_factor(f64::NAN).is_err());
+}

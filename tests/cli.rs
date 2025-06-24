@@ -1107,3 +1107,35 @@ fn design_compares_hardness_and_construction() {
         2
     );
 }
+
+#[test]
+fn yarn_with_an_uneven_count() {
+    let out = ok(&[
+        "yarn", "--fibre", "hemp", "--count", "3 ktex", "--cv", "10%",
+    ]);
+    assert!(
+        out.contains("thin places:    2400 tex at 80%") || out.contains("2400 tex at 80%"),
+        "{out}"
+    );
+    assert_eq!(
+        run(&["yarn", "--fibre", "hemp", "--count", "3 ktex", "--cv", "0.1"]).0,
+        2
+    );
+    assert_eq!(
+        run(&["yarn", "--fibre", "hemp", "--count", "3 ktex", "--cv", "60%"]).0,
+        2
+    );
+}
+
+#[test]
+fn strength_of_a_rope_of_uneven_yarn() {
+    let out = ok(&[
+        "strength", "--fibre", "hemp", "--size", "20 mm", "--cv", "12%", "--use", "static",
+    ]);
+    assert!(out.contains("yarn count varying 12%"), "{out}");
+    assert!(out.contains("76%"), "{out}");
+    assert_eq!(
+        run(&["strength", "--fibre", "hemp", "--size", "20 mm", "--cv", "twelve"]).0,
+        2
+    );
+}
