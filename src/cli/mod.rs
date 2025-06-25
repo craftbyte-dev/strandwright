@@ -127,6 +127,24 @@ enum Command {
         /// Only the ropes due for inspection by this day; exits 3 when one is overdue on it
         #[arg(long, conflicts_with = "rope")]
         due: Option<String>,
+        /// Record an inspection of --rope made on this day, writing it into the log
+        #[arg(long, requires = "rope")]
+        add: Option<String>,
+        /// The share of the diameter worn away, as 8%, for --add
+        #[arg(long, requires = "add")]
+        wear: Option<String>,
+        /// Yarns broken in the worst lay, for --add
+        #[arg(long, requires = "add", default_value_t = 0)]
+        broken: usize,
+        /// Rot found, for --add
+        #[arg(long, requires = "add")]
+        rot: bool,
+        /// Glazed by heat, for --add
+        #[arg(long, requires = "add")]
+        glazed: bool,
+        /// A note, for --add
+        #[arg(long, requires = "add", default_value = "")]
+        note: String,
     },
     /// Write a report on an order book in Markdown
     Report {
@@ -756,7 +774,55 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             cli.imperial,
             out,
         ),
-        Command::Log { log, on, rope, due } => match due {
+        Command::Log {
+            log,
+            add: Some(date),
+            rope: Some(id),
+            wear,
+            broken,
+            rot,
+            glazed,
+            note,
+            ..
+        } => {
+            let wear = match wear {
+                Some(w) => {
+                    let v: f64 = w
+                        .trim()
+                        .strip_suffix('%')
+                        .and_then(|p| p.trim().parse().ok())
+                        .ok_or_else(|| Error::Parse {
+                            what: "a wear as a percentage",
+                            text: w.clone(),
+                        })?;
+                    crate::error::fraction("a wear", v / 100.0)?
+                }
+                None => 0.0,
+            };
+            let i = crate::log::Inspection {
+                date: crate::date::Date::parse(&date)?,
+                wear,
+                broken,
+                rot,
+                glazed,
+                note,
+            };
+            let text = std::fs::read_to_string(&log).map_err(|e| Error::io(&log, e))?;
+            let new = crate::log::add_inspection(&text, &id, &i).map_err(|e| Error::io(&log, e))?;
+            std::fs::write(&log, new).map_err(|e| Error::io(&log, e))?;
+            write_out(
+                out,
+                &format!(
+                    "inspection of {id} on {} written to {}\n",
+                    i.date,
+                    log.display()
+                ),
+            )?;
+            log_command(&log, None, Some(&id), sys, out)
+        }
+        Command::Log {
+            log, on, rope, due, ..
+        } => match due {
             Some(d) => due_command(&log, &d, out),
             None => log_command(&log, on.as_deref(), rope.as_deref(), sys, out),
         },

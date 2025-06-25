@@ -352,3 +352,46 @@ fn log_due_lists_the_ropes_to_inspect() {
         2
     );
 }
+
+#[test]
+fn log_add_writes_an_inspection_into_a_copy() {
+    let dir = std::env::temp_dir().join(format!("strandwright-logadd-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let copy = dir.join("log.toml");
+    std::fs::copy(example("brackenholme-log.toml"), &copy).unwrap();
+    let p = copy.to_str().unwrap();
+    let out = ok(&[
+        "log",
+        p,
+        "--rope",
+        "KG-01",
+        "--add",
+        "2025-06-30",
+        "--wear",
+        "1%",
+        "--note",
+        "first look",
+    ]);
+    assert!(
+        out.contains("inspection of KG-01 on 2025-06-30 written"),
+        "{out}"
+    );
+    assert!(out.contains("first look"), "{out}");
+    let text = std::fs::read_to_string(&copy).unwrap();
+    assert!(text.contains("note = \"first look\""), "{text}");
+    assert_eq!(run(&["log", p, "--add", "2025-06-30"]).0, 2);
+    assert_eq!(
+        run(&[
+            "log",
+            p,
+            "--rope",
+            "KG-01",
+            "--add",
+            "2025-06-30",
+            "--wear",
+            "lots"
+        ])
+        .0,
+        2
+    );
+}

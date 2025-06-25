@@ -144,3 +144,34 @@ fn a_watched_rope_is_due_sooner() {
     let a = rotten.assess(day("2025-03-02")).unwrap();
     assert_eq!(rotten.next_inspection(&a), day("2025-03-01"));
 }
+
+fn inspection(date: &str) -> log::Inspection {
+    log::Inspection {
+        date: day(date),
+        wear: 0.08,
+        broken: 2,
+        rot: false,
+        glazed: false,
+        note: "chafe \"sleeve\" fitted".to_string(),
+    }
+}
+
+#[test]
+fn an_inspection_lands_under_its_own_rope() {
+    let text = log::add_inspection(LOG, "HT-07", &inspection("2025-06-30")).unwrap();
+    let l = log::parse(&text).unwrap();
+    assert_eq!(l[0].inspections.len(), 3);
+    assert_eq!(l[1].inspections.len(), 1);
+    let last = l[0].inspections.last().unwrap();
+    assert!((last.wear - 0.08).abs() < 1e-12);
+    assert_eq!(last.note, "chafe \"sleeve\" fitted");
+    // the last rope in the file takes one too
+    let text = log::add_inspection(&text, "FM-02", &inspection("2025-06-30")).unwrap();
+    assert_eq!(log::parse(&text).unwrap()[1].inspections.len(), 2);
+}
+
+#[test]
+fn adding_to_a_missing_rope_or_before_it_was_made_is_refused() {
+    assert!(log::add_inspection(LOG, "XX-1", &inspection("2025-06-30")).is_err());
+    assert!(log::add_inspection(LOG, "HT-07", &inspection("2020-01-01")).is_err());
+}

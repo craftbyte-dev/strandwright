@@ -345,3 +345,85 @@ impl InService {
         last.add_days((f64::from(months) * 30.44).round() as i64)
     }
 }
+
+/// Put a new inspection into a log's text under the rope it belongs to, keeping everything
+/// else as it was. TOML attaches a `[[rope.inspection]]` table to the rope above it, so the
+/// table goes just before the next rope's header. The result is read back to be sure.
+pub fn add_inspection(text: &str, id: &str, i: &Inspection) -> Result<String> {
+    let before = parse(text)?;
+    let count = before
+        .iter()
+        .find(|r| r.id == id)
+        .ok_or_else(|| Error::spec(format!("no rope {id} in the log")))?
+        .inspections
+        .len();
+    let lines: Vec<&str> = text.lines().collect();
+    let id_line = format!("id = \"{id}\"");
+    let mut start = None;
+    let mut header = None;
+    for (n, l) in lines.iter().enumerate() {
+        if l.trim() == "[[rope]]" {
+            header = Some(n);
+        }
+        if l.trim() == id_line && header.is_some() {
+            start = header;
+            break;
+        }
+    }
+    let start =
+        start.ok_or_else(|| Error::spec(format!("rope {id} is not written as id = \"{id}\"")))?;
+    let end = lines
+        .iter()
+        .enumerate()
+        .skip(start + 1)
+        .find(|(_, l)| l.trim() == "[[rope]]")
+        .map_or(lines.len(), |(n, _)| n);
+    let mut block = vec![
+        String::new(),
+        "[[rope.inspection]]".to_string(),
+        format!("date = \"{}\"", i.date),
+    ];
+    if i.wear > 0.0 {
+        block.push(format!(
+            "wear = \"{}%\"",
+            crate::units::fixed(i.wear * 100.0, 1)
+        ));
+    }
+    if i.broken > 0 {
+        block.push(format!("broken = {}", i.broken));
+    }
+    if i.rot {
+        block.push("rot = true".to_string());
+    }
+    if i.glazed {
+        block.push("glazed = true".to_string());
+    }
+    if !i.note.is_empty() {
+        block.push(format!(
+            "note = \"{}\"",
+            i.note.replace('\\', "\\\\").replace('"', "\\\"")
+        ));
+    }
+    // keep a blank line between the new table and the next rope
+    let mut tail_at = end;
+    while tail_at > start && lines[tail_at - 1].trim().is_empty() {
+        tail_at -= 1;
+    }
+    let mut out: Vec<String> = lines[..tail_at].iter().map(|l| l.to_string()).collect();
+    out.extend(block);
+    if end < lines.len() {
+        out.push(String::new());
+    }
+    out.extend(lines[end..].iter().map(|l| l.to_string()));
+    let mut text = out.join("\n");
+    text.push('\n');
+    let after = parse(&text)?;
+    let now = after
+        .iter()
+        .find(|r| r.id == id)
+        .map_or(0, |r| r.inspections.len());
+    if now != count + 1 {
+        return Err(Error::spec("the inspection did not land under its rope"));
+    }
+    Ok(text)
+}
