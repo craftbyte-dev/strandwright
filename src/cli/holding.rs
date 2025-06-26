@@ -708,8 +708,28 @@ pub(super) fn weigh_command(
     let f = fibre::named(fibre_name)?;
     let kind = Kind::parse(kind)?;
     let hardness = Hardness::parse(hardness)?;
-    let mass = units::read_positive(Dimension::Mass, mass)?;
     let (l, m) = (Dimension::Length, Dimension::Mass);
+    // a weight given for a length, as 38 kg/100m or 2 lb/fathom, is a size on its own
+    if let Ok(tex) = units::read_positive(Dimension::LinearDensity, mass) {
+        let per = tex * 1e-6;
+        let d = crate::select::size_for_weight(f, kind, hardness, per)?;
+        let rows = vec![
+            ("weighs", format!("{} a 100 m", sys.show(m, per * 100.0))),
+            (
+                "size",
+                format!(
+                    "{} {} {}, nearest stock {}",
+                    sys.size(d),
+                    hardness.name(),
+                    kind.name(),
+                    sys.size(crate::select::nearest_stock(d, sys))
+                ),
+            ),
+        ];
+        write_out(out, &table::pairs(&rows))?;
+        return Ok(0);
+    }
+    let mass = units::read_positive(Dimension::Mass, mass)?;
     match (length, size) {
         (Some(len), _) => {
             let len = units::read_positive(l, len)?;

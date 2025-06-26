@@ -401,6 +401,9 @@ enum Command {
         /// How high the coil is wound
         #[arg(long, default_value = "500 mm")]
         height: String,
+        /// Draw the coil from above to this SVG file
+        #[arg(long)]
+        svg: Option<std::path::PathBuf>,
     },
     /// What a reel holds of a rope, layer by layer, and how a length lies on it
     Reel {
@@ -1025,7 +1028,26 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             length,
             former,
             height,
-        } => coil_command(&rope, &length, &former, &height, sys, out),
+            svg,
+        } => {
+            let code = coil_command(&rope, &length, &former, &height, sys, out)?;
+            if let Some(p) = svg {
+                let d = rope.design()?;
+                let c = crate::winding::coil(
+                    units::read_positive(Dimension::Length, &length)?,
+                    d.geometry.diameter,
+                    units::read_positive(Dimension::Length, &former)?,
+                    units::read_positive(Dimension::Length, &height)?,
+                )?;
+                let title = format!(
+                    "{} of {}",
+                    sys.show(Dimension::Length, c.length),
+                    sys.size(d.geometry.diameter)
+                );
+                crate::svg::save(&p, &crate::drawings::coil(&c, d.geometry.diameter, &title))?;
+            }
+            Ok(code)
+        }
         Command::Reel {
             rope,
             flange,

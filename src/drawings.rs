@@ -299,3 +299,33 @@ pub fn walk_layout(title: &str, runs: &[crate::plan::Run], walk: &crate::walk::W
     }
     d.finish()
 }
+
+/// A coil seen from above, as an SVG document: the former, a ring for each layer of rope out
+/// to the coil's outside, and the coil's size written under it.
+pub fn coil(c: &crate::winding::Coil, rope: f64, title: &str) -> String {
+    let mut d = Drawing::new(SHEET, SHEET + 40.0);
+    d.text(SHEET / 2.0, 24.0, title, 15.0, "middle");
+    let scale = (SHEET - 60.0) / c.outside;
+    let (cx, cy) = (SHEET / 2.0, SHEET / 2.0 + 20.0);
+    d.circle(cx, cy, c.outside / 2.0 * scale, "#f4ead2", "#7a6440");
+    let layers = ((c.outside - c.inside) / (2.0 * rope)).floor().max(1.0) as usize;
+    let step = (c.outside - c.inside) / 2.0 / layers as f64;
+    for k in 0..layers {
+        let r = c.inside / 2.0 + step * (k as f64 + 0.5);
+        d.circle(cx, cy, r * scale, "none", "#c8b080");
+    }
+    d.circle(cx, cy, c.inside / 2.0 * scale, "#ffffff", "#7a6440");
+    d.text(
+        SHEET / 2.0,
+        SHEET + 30.0,
+        &format!(
+            "{} mm across, {} mm inside, {} mm high",
+            (c.outside * 1e3).round(),
+            (c.inside * 1e3).round(),
+            (c.height * 1e3).round()
+        ),
+        12.0,
+        "middle",
+    );
+    d.finish()
+}

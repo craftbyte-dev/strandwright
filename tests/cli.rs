@@ -1139,3 +1139,20 @@ fn strength_of_a_rope_of_uneven_yarn() {
         2
     );
 }
+
+#[test]
+fn weigh_by_the_weight_of_a_length() {
+    let out = ok(&["weigh", "--fibre", "manila", "--mass", "38.4 kg/100m"]);
+    assert!(out.contains("nearest stock 24.0 mm"), "{out}");
+    let out = ok(&[
+        "--imperial",
+        "weigh",
+        "--fibre",
+        "manila",
+        "--mass",
+        "0.7 lb/fathom",
+    ]);
+    assert!(out.contains("in circ"), "{out}");
+    let (v, _) = strandwright::units::convert("1 lb/fathom", "kg/100m").unwrap();
+    assert!((v - 24.8).abs() < 0.01, "{v}");
+}

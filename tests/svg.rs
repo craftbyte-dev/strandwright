@@ -298,3 +298,20 @@ fn breaks_draws_a_weibull_plot() {
     let s = std::fs::read_to_string(&path).unwrap();
     assert!(s.contains(">breaks<") && s.contains(">fit<"), "{s}");
 }
+
+#[test]
+fn a_coil_is_drawn_ring_by_ring() {
+    let path = temp("coil.svg");
+    common::ok(&[
+        "coil",
+        "--fibre",
+        "manila",
+        "--size",
+        "24 mm",
+        "--svg",
+        path.to_str().unwrap(),
+    ]);
+    let s = std::fs::read_to_string(&path).unwrap();
+    assert!(s.matches("#c8b080").count() >= 5, "{s}");
+    assert!(s.contains("mm inside"));
+}
