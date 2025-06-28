@@ -71,12 +71,8 @@ fn cell<'a>(row: &'a [&'a str], at: Option<usize>) -> Option<&'a str> {
 
 /// Read a strain written as a percentage or as a length stretched over the gauge.
 fn strain(text: &str, gauge: Option<f64>) -> Result<f64> {
-    if let Some(p) = text.trim().strip_suffix('%') {
-        let v: f64 = p.trim().parse().map_err(|_| Error::Parse {
-            what: "a stretch",
-            text: text.to_string(),
-        })?;
-        return Ok(v / 100.0);
+    if text.trim().ends_with('%') {
+        return units::percent(text);
     }
     let l = units::read(Dimension::Length, text)?;
     let g =

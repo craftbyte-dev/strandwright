@@ -440,6 +440,26 @@ pub fn degrees(text: &str) -> Result<f64> {
     Ok(v.to_radians())
 }
 
+/// A share written as a percentage, as `12%` or `2.5 %`, returned as a fraction. The sign is
+/// required, so a bare 12 is never taken for twelve hundred per cent.
+pub fn percent(text: &str) -> Result<f64> {
+    let bad = || Error::Parse {
+        what: "a percentage, as 12%",
+        text: text.to_string(),
+    };
+    let v: f64 = text
+        .trim()
+        .strip_suffix('%')
+        .ok_or_else(bad)?
+        .trim()
+        .parse()
+        .map_err(|_| bad())?;
+    if !v.is_finite() {
+        return Err(bad());
+    }
+    Ok(v / 100.0)
+}
+
 /// Read a quantity in whichever dimension knows its unit, and express it in another unit
 /// of the same dimension. Returns the value and the dimension it was read as.
 pub fn convert(quantity: &str, unit: &str) -> Result<(f64, Dimension)> {

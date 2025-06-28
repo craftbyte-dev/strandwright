@@ -199,22 +199,13 @@ pub(super) fn yarn_command(a: &YarnArgs, sys: System, out: &mut dyn Write) -> Re
         ("breaks at", sys.show(Dimension::Force, y.breaking_force())),
     ]);
     if let Some(cv) = &a.cv {
-        let t = cv.trim();
-        let v: f64 = t
-            .strip_suffix('%')
-            .ok_or_else(|| Error::spec("give the variation as a percentage, as 10%"))?
-            .trim()
-            .parse()
-            .map_err(|_| Error::Parse {
-                what: "a variation",
-                text: cv.clone(),
-            })?;
-        let kept = spun::evenness_factor(v / 100.0)?;
+        let share = units::percent(cv)?;
+        let kept = spun::evenness_factor(share)?;
         rows.push((
             "thin places",
             format!(
                 "{} at {}, so it breaks at {}",
-                sys.show(Dimension::LinearDensity, spun::thinnest(tex, v / 100.0)?),
+                sys.show(Dimension::LinearDensity, spun::thinnest(tex, share)?),
                 percent(kept, 0),
                 sys.show(Dimension::Force, y.breaking_force() * kept)
             ),

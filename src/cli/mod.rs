@@ -789,17 +789,7 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             ..
         } => {
             let wear = match wear {
-                Some(w) => {
-                    let v: f64 = w
-                        .trim()
-                        .strip_suffix('%')
-                        .and_then(|p| p.trim().parse().ok())
-                        .ok_or_else(|| Error::Parse {
-                            what: "a wear as a percentage",
-                            text: w.clone(),
-                        })?;
-                    crate::error::fraction("a wear", v / 100.0)?
-                }
+                Some(w) => crate::error::fraction("a wear", units::percent(&w)?)?,
                 None => 0.0,
             };
             let i = crate::log::Inspection {

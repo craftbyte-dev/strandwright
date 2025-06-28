@@ -113,14 +113,7 @@ pub(super) fn strength_command(a: &StrengthArgs, sys: System, out: &mut dyn Writ
         extra.push((name.clone(), percent(*share, 0)));
     }
     if let Some(cv) = &a.cv {
-        let v: f64 = cv
-            .trim()
-            .strip_suffix('%')
-            .and_then(|p| p.trim().parse().ok())
-            .ok_or_else(|| Error::Parse {
-                what: "a variation as a percentage",
-                text: cv.clone(),
-            })?;
+        let v = units::percent(cv)? * 100.0;
         let kept = spun::evenness_factor(v / 100.0)?;
         now *= kept;
         extra.push((format!("yarn count varying {v}%"), percent(kept, 0)));

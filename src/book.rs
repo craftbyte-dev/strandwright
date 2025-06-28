@@ -278,15 +278,8 @@ fn own_fibre(f: RawFibre) -> Result<&'static Fibre> {
         own.tenacity = units::tenacity(t).map_err(tag)?;
     }
     if let Some(e) = &f.elongation {
-        let pct = e
-            .trim()
-            .strip_suffix('%')
-            .ok_or_else(|| tag(Error::spec("give the stretch at break as a percentage")))?;
-        let v: f64 = pct
-            .trim()
-            .parse()
-            .map_err(|_| tag(Error::spec(format!("a stretch of {e}"))))?;
-        own.elongation = positive("a stretch at break", v / 100.0).map_err(tag)?;
+        let v = units::percent(e).map_err(tag)?;
+        own.elongation = positive("a stretch at break", v).map_err(tag)?;
     }
     if let Some(g) = f.guide {
         own.guide = positive("a guide figure", g).map_err(tag)?;

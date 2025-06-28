@@ -215,3 +215,14 @@ fn every_dimension_prints_in_both_systems() {
     );
     assert_eq!(System::Metric.show(Dimension::Tenacity, 0.5), "50.0 cN/tex");
 }
+
+#[test]
+fn percentages_need_their_sign() {
+    assert!((units::percent("12%").unwrap() - 0.12).abs() < 1e-12);
+    assert!((units::percent(" 2.5 % ").unwrap() - 0.025).abs() < 1e-12);
+    assert!((units::percent("-3%").unwrap() + 0.03).abs() < 1e-12);
+    assert!(units::percent("12").is_err());
+    assert!(units::percent("lots%").is_err());
+    assert!(units::percent("inf%").is_err());
+    assert!(units::percent("%").is_err());
+}

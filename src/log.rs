@@ -88,14 +88,14 @@ pub struct InService {
 
 fn fraction_text(text: &str) -> Result<f64> {
     let t = text.trim();
-    let v = match t.strip_suffix('%') {
-        Some(p) => p.trim().parse::<f64>().map(|v| v / 100.0),
-        None => t.parse::<f64>(),
-    }
-    .map_err(|_| Error::Parse {
-        what: "a share (12% or 0.12)",
-        text: text.to_string(),
-    })?;
+    let v = if t.ends_with('%') {
+        units::percent(t)?
+    } else {
+        t.parse::<f64>().map_err(|_| Error::Parse {
+            what: "a share (12% or 0.12)",
+            text: text.to_string(),
+        })?
+    };
     crate::error::fraction("a share", v)
 }
 
