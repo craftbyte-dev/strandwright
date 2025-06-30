@@ -111,3 +111,24 @@ fn convert_finds_the_dimension_and_unit() {
     ));
     assert!(units::convert("0 tex", "Nm").is_err());
 }
+
+#[test]
+fn gamma_and_the_incomplete_beta() {
+    // gamma(5) is 24 and gamma(1/2) root pi
+    assert!((numeric::ln_gamma(5.0) - 24f64.ln()).abs() < 1e-10);
+    assert!((numeric::ln_gamma(0.5) - std::f64::consts::PI.sqrt().ln()).abs() < 1e-10);
+    // I_x(1, 1) is x, and I_x(a, b) + I_(1-x)(b, a) is one
+    assert!((numeric::incomplete_beta(1.0, 1.0, 0.3) - 0.3).abs() < 1e-12);
+    let s = numeric::incomplete_beta(2.5, 4.0, 0.35) + numeric::incomplete_beta(4.0, 2.5, 0.65);
+    assert!((s - 1.0).abs() < 1e-10);
+    assert_eq!(numeric::incomplete_beta(2.0, 3.0, 0.0), 0.0);
+    assert_eq!(numeric::incomplete_beta(2.0, 3.0, 1.0), 1.0);
+}
+
+#[test]
+fn students_t_matches_its_tables() {
+    // t = 2.228 with 10 degrees of freedom leaves five per cent in the two tails
+    assert!((numeric::t_two_sided(2.228, 10.0) - 0.05).abs() < 1e-3);
+    assert!((numeric::t_two_sided(1.96, 1e6) - 0.05).abs() < 1e-3);
+    assert!((numeric::t_two_sided(0.0, 5.0) - 1.0).abs() < 1e-12);
+}

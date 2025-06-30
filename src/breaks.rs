@@ -364,3 +364,51 @@ pub fn weibull_chart(title: &str, loads: &[f64]) -> Result<String> {
     chart.add("fit", vec![(x0, line(x0)), (x1, line(x1))]);
     Ok(chart.render())
 }
+
+/// Two records compared: Welch's t test on their free breaks, which does not assume the two
+/// spread alike.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Comparison {
+    /// The second record's mean less the first's, N.
+    pub difference: f64,
+    pub t: f64,
+    /// Degrees of freedom by Welch and Satterthwaite.
+    pub df: f64,
+    /// The chance of a difference this large were the two ropes the same.
+    pub p: f64,
+}
+
+/// Compare the free breaks of two records; each needs at least two.
+pub fn compare(first: &[Test], second: &[Test]) -> Result<Comparison> {
+    let a = Summary::of(&loads_at(first, Place::Free));
+    let b = Summary::of(&loads_at(second, Place::Free));
+    let (Some(a), Some(b)) = (a, b) else {
+        return Err(Error::spec("each record needs free breaks to compare"));
+    };
+    if a.count < 2 || b.count < 2 {
+        return Err(Error::spec(
+            "each record needs at least two free breaks to compare",
+        ));
+    }
+    let (va, vb) = (a.sd * a.sd / a.count as f64, b.sd * b.sd / b.count as f64);
+    let se = (va + vb).sqrt();
+    let difference = b.mean - a.mean;
+    if se == 0.0 {
+        let p = if difference == 0.0 { 1.0 } else { 0.0 };
+        return Ok(Comparison {
+            difference,
+            t: 0.0,
+            df: (a.count + b.count - 2) as f64,
+            p,
+        });
+    }
+    let t = difference / se;
+    let df =
+        (va + vb).powi(2) / (va * va / (a.count as f64 - 1.0) + vb * vb / (b.count as f64 - 1.0));
+    Ok(Comparison {
+        difference,
+        t,
+        df,
+        p: crate::numeric::t_two_sided(t, df),
+    })
+}

@@ -630,3 +630,65 @@ pub(super) fn due_command(path: &std::path::Path, by: &str, out: &mut dyn Write)
     )?;
     Ok(if overdue > 0 { 3 } else { 0 })
 }
+
+pub(super) fn compare_breaks(
+    first: &std::path::Path,
+    second: &std::path::Path,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    use crate::breaks::{self, Place, Summary};
+    let a = breaks::read(first)?;
+    let b = breaks::read(second)?;
+    let c = breaks::compare(&a, &b)?;
+    let f = Dimension::Force;
+    let mean =
+        |t: &[breaks::Test]| Summary::of(&breaks::loads_at(t, Place::Free)).map_or(0.0, |s| s.mean);
+    let verdict = if c.p < 0.05 {
+        if c.difference > 0.0 {
+            "the second is stronger, and not by chance"
+        } else {
+            "the second is weaker, and not by chance"
+        }
+    } else {
+        "no difference the tests can tell from chance"
+    };
+    let rows = vec![
+        (
+            "first",
+            format!(
+                "{}, mean of the free breaks {}",
+                first.display(),
+                sys.show(f, mean(&a))
+            ),
+        ),
+        (
+            "second",
+            format!(
+                "{}, mean of the free breaks {}",
+                second.display(),
+                sys.show(f, mean(&b))
+            ),
+        ),
+        (
+            "difference",
+            format!(
+                "{}{}",
+                if c.difference >= 0.0 { "+" } else { "-" },
+                sys.show(f, c.difference.abs())
+            ),
+        ),
+        (
+            "welch t",
+            format!(
+                "{} on {} degrees of freedom, p {}",
+                units::fixed(c.t, 2),
+                units::fixed(c.df, 1),
+                units::fixed(c.p, 3)
+            ),
+        ),
+        ("so", verdict.to_string()),
+    ];
+    write_out(out, &table::pairs(&rows))?;
+    Ok(0)
+}

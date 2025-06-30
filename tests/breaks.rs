@@ -190,3 +190,21 @@ fn weibull_points_rise_in_both_directions_whatever_the_order_given() {
     }
     assert!((pts[0].0 - 38f64.ln()).abs() < 1e-12);
 }
+
+#[test]
+fn two_records_compared() {
+    let a = breaks::parse("load\n40 kN\n41 kN\n39 kN\n40.5 kN\n39.5 kN\n").unwrap();
+    let b = breaks::parse("load\n44 kN\n45 kN\n43 kN\n44.5 kN\n43.5 kN\n").unwrap();
+    let c = breaks::compare(&a, &b).unwrap();
+    assert!((c.difference - 4000.0).abs() < 1e-6);
+    assert!(c.t > 5.0 && c.p < 0.001, "{c:?}");
+    assert!((c.df - 8.0).abs() < 1e-9);
+    let same = breaks::compare(&a, &a).unwrap();
+    assert!(same.t.abs() < 1e-12 && (same.p - 1.0).abs() < 1e-9);
+    let flat = breaks::parse("load\n40 kN\n40 kN\n").unwrap();
+    assert_eq!(breaks::compare(&flat, &flat).unwrap().p, 1.0);
+    let one = breaks::parse("load\n40 kN\n").unwrap();
+    assert!(breaks::compare(&one, &a).is_err());
+    let jaws = breaks::parse("load,place\n40 kN,jaw\n41 kN,jaw\n").unwrap();
+    assert!(breaks::compare(&jaws, &a).is_err());
+}

@@ -395,3 +395,25 @@ fn log_add_writes_an_inspection_into_a_copy() {
         2
     );
 }
+
+#[test]
+fn breaks_against_a_second_record() {
+    let dir = std::env::temp_dir().join(format!("strandwright-against-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let strong = dir.join("strong.csv");
+    std::fs::write(&strong, "load\n46 kN\n47 kN\n45.5 kN\n46.5 kN\n47.5 kN\n").unwrap();
+    let out = ok(&[
+        "breaks",
+        &example("brackenholme-breaks.csv"),
+        "--against",
+        strong.to_str().unwrap(),
+    ]);
+    assert!(out.contains("the second is stronger"), "{out}");
+    let out = ok(&[
+        "breaks",
+        &example("brackenholme-breaks.csv"),
+        "--against",
+        &example("brackenholme-breaks.csv"),
+    ]);
+    assert!(out.contains("no difference"), "{out}");
+}
