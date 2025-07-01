@@ -190,6 +190,24 @@ enum Command {
     },
     /// A worked example of every command, to copy
     Examples,
+    /// Which fibre an unknown rope is likely to be, from its size and weight
+    Identify {
+        /// The rope's size
+        #[arg(long)]
+        size: String,
+        /// Its weight for a length, as 30 kg/100m or 0.5 lb/fathom
+        #[arg(long)]
+        weight: String,
+        /// A piece floats in water
+        #[arg(long, conflicts_with = "sinks")]
+        floats: bool,
+        /// A piece sinks in water
+        #[arg(long)]
+        sinks: bool,
+        /// hawser, shroud or cable
+        #[arg(long, default_value = "hawser")]
+        kind: String,
+    },
     /// A rope's size from the weight of a length of it, or the length in a weight of rope
     Weigh {
         /// The fibre
@@ -609,6 +627,7 @@ pub const EXAMPLES: &[(&str, &str)] = &[
     ("list", "list splices"),
     ("new", "new --name \"Lower Walk\" --walk \"250 m\""),
     ("examples", "examples"),
+    ("identify", "identify --size \"20 mm\" --weight \"27 kg/100m\" --sinks"),
     ("weigh", "weigh --fibre manila --mass \"84 kg\" --length \"120 fathom\""),
     ("match", "match --fibre hemp --size \"3 in circ\" --old-lay \"2.4 in\""),
     ("quote", "quote examples/brackenholme.toml --fibre hemp --size \"20 mm\" --length \"30 m\" --count 2 --ends eye,back --eye \"300 mm\" --tarred half"),
@@ -871,6 +890,20 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             schedule_command(&book, from.as_deref(), files, cli.imperial, out)
         }
         Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Identify {
+            size,
+            weight,
+            floats,
+            sinks,
+            kind,
+        } => {
+            let float = match (floats, sinks) {
+                (true, _) => Some(true),
+                (_, true) => Some(false),
+                _ => None,
+            };
+            identify_command(&size, &weight, float, &kind, sys, out)
+        }
         Command::Weigh {
             fibre,
             mass,

@@ -94,3 +94,26 @@ fn a_rope_is_sized_from_its_weight() {
     assert!(select::size_for_weight(f, Kind::Hawser, Hardness::Medium, 500.0).is_err());
     assert!(select::size_for_weight(f, Kind::Hawser, Hardness::Medium, 0.0).is_err());
 }
+
+#[test]
+fn an_unknown_rope_is_named_by_its_weight() {
+    let poly = fibre::named("polyester").unwrap();
+    let d = strandwright::design::design(
+        &strandwright::design::Spec::new(Kind::Hawser, poly, 0.02).unwrap(),
+    )
+    .unwrap();
+    let list = select::identify(0.02, d.geometry.mass, Kind::Hawser, Some(false)).unwrap();
+    // weight alone cannot part fibres whose ropes round to the same yarns: cotton weighs
+    // the same as polyester at this size, so polyester is among the exact matches
+    let exact: Vec<&str> = list
+        .iter()
+        .filter(|l| l.off.abs() < 1e-9)
+        .map(|l| l.fibre.name)
+        .collect();
+    assert!(exact.contains(&"polyester"), "{exact:?}");
+    assert!(list.windows(2).all(|w| w[0].off.abs() <= w[1].off.abs()));
+    assert!(list.iter().all(|l| !l.fibre.floats));
+    let floaters = select::identify(0.02, 0.15, Kind::Hawser, Some(true)).unwrap();
+    assert!(floaters.iter().all(|l| l.fibre.floats));
+    assert!(select::identify(0.02, 0.0, Kind::Hawser, None).is_err());
+}

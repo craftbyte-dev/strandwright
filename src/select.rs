@@ -136,3 +136,40 @@ pub fn nearest_stock(diameter: f64, sys: System) -> f64 {
         .min_by(|a, b| (a - diameter).abs().total_cmp(&(b - diameter).abs()))
         .expect("there are stock sizes")
 }
+
+/// One fibre an unknown rope might be.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Likely {
+    pub fibre: &'static Fibre,
+    /// What a rope of the size in this fibre would weigh, kg/m.
+    pub expected: f64,
+    /// How far the measured weight is from it, as a fraction.
+    pub off: f64,
+}
+
+/// The fibres a rope of a diameter and a measured weight a metre could be, nearest first. A
+/// rope that floats or sinks rules out the fibres that do not.
+pub fn identify(
+    diameter: f64,
+    per_metre: f64,
+    kind: Kind,
+    floats: Option<bool>,
+) -> Result<Vec<Likely>> {
+    positive("a weight a metre", per_metre)?;
+    let mut out = Vec::new();
+    for f in crate::fibre::all() {
+        if floats.is_some_and(|fl| fl != f.floats) {
+            continue;
+        }
+        let expected = design::design(&Spec::new(kind, f, diameter)?)?
+            .geometry
+            .mass;
+        out.push(Likely {
+            fibre: f,
+            expected,
+            off: per_metre / expected - 1.0,
+        });
+    }
+    out.sort_by(|a, b| a.off.abs().total_cmp(&b.off.abs()));
+    Ok(out)
+}

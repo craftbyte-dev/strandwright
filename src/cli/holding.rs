@@ -782,3 +782,47 @@ pub(super) fn weigh_command(
     }
     Ok(0)
 }
+
+pub(super) fn identify_command(
+    size: &str,
+    weight: &str,
+    floats: Option<bool>,
+    kind: &str,
+    sys: System,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let d = units::size(size)?;
+    let per = units::read_positive(Dimension::LinearDensity, weight)? * 1e-6;
+    let list = crate::select::identify(d, per, Kind::parse(kind)?, floats)?;
+    let m = Dimension::Mass;
+    let mut t = Table::new(&["fibre", "would weigh", "off by", ""]).text_columns(&[3]);
+    for (i, l) in list.iter().take(6).enumerate() {
+        let mark = if i == 0 && l.off.abs() < 0.1 {
+            "most likely"
+        } else {
+            ""
+        };
+        t.row(vec![
+            l.fibre.name.to_string(),
+            format!("{} a 100 m", sys.show(m, l.expected * 100.0)),
+            format!("{:+.0}%", l.off * 100.0),
+            mark.to_string(),
+        ]);
+    }
+    write_out(
+        out,
+        &format!(
+            "a {} rope weighing {} a 100 m\n\n",
+            sys.size(d),
+            sys.show(m, per * 100.0)
+        ),
+    )?;
+    write_out(out, &t.render())?;
+    if floats.is_none() {
+        write_out(
+            out,
+            "\ndrop a piece in water and give --floats or --sinks to narrow it down\n",
+        )?;
+    }
+    Ok(0)
+}

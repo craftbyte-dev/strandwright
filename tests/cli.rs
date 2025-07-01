@@ -1156,3 +1156,23 @@ fn weigh_by_the_weight_of_a_length() {
     let (v, _) = strandwright::units::convert("1 lb/fathom", "kg/100m").unwrap();
     assert!((v - 24.8).abs() < 0.01, "{v}");
 }
+
+#[test]
+fn identify_an_unknown_rope() {
+    let out = ok(&[
+        "identify",
+        "--size",
+        "20 mm",
+        "--weight",
+        "27 kg/100m",
+        "--sinks",
+    ]);
+    assert!(out.starts_with("a 20.0 mm rope weighing"), "{out}");
+    assert!(!out.contains("polypropylene"), "{out}");
+    let out = ok(&["identify", "--size", "20 mm", "--weight", "18 kg/100m"]);
+    assert!(out.contains("--floats or --sinks"), "{out}");
+    assert_eq!(
+        run(&["identify", "--size", "20 mm", "--weight", "18 kg"]).0,
+        2
+    );
+}
