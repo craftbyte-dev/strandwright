@@ -199,3 +199,44 @@ fn a_rope_that_must_float_and_one_out_in_the_weather() {
     ));
     assert!(!f.iter().any(|x| x.rule == "sunlight"), "{f:?}");
 }
+
+#[test]
+fn dates_the_ropery_cannot_keep() {
+    let head = format!("{HEAD}start = \"2025-06-02\"\nclosed = [\"2025-06-20\"]\n");
+    let f = findings(&format!("{head}{}", order("A", "due = \"2025-05-01\"\n")));
+    assert!(
+        f.iter().any(|x| x.rule == "due"
+            && x.severity == Severity::Fault
+            && x.message.contains("before the walk starts")),
+        "{f:?}"
+    );
+    let f = findings(&format!("{head}{}", order("A", "due = \"2025-06-20\"\n")));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "due" && x.message.contains("shut")),
+        "{f:?}"
+    );
+    let f = findings(&format!("{head}{}", order("A", "due = \"2025-06-21\"\n")));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "due" && x.message.contains("shut")),
+        "a Saturday: {f:?}"
+    );
+    let f = findings(&format!("{head}{}", order("A", "due = \"2025-06-19\"\n")));
+    assert!(!f.iter().any(|x| x.rule == "due"), "{f:?}");
+}
+
+#[test]
+fn a_load_with_no_use_is_taken_as_static() {
+    let f = findings(&format!("{HEAD}{}", order("A", "load = \"1 kN\"\n")));
+    assert!(
+        f.iter()
+            .any(|x| x.rule == "use" && x.severity == Severity::Warning),
+        "{f:?}"
+    );
+    let f = findings(&format!(
+        "{HEAD}{}",
+        order("A", "load = \"1 kN\"\nuse = \"static\"\n")
+    ));
+    assert!(!f.iter().any(|x| x.rule == "use"), "{f:?}");
+}

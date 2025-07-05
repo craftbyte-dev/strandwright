@@ -65,7 +65,7 @@ fibre = "polypropylene"
 size = "20 mm"
 length = "25 m"
 count = 6
-due = "2025-06-08"
+due = "2025-06-06"
 ends = ["eye", "back"]
 eye = "250 mm"
 
@@ -193,7 +193,7 @@ fibre = "nylon"
 size = "14 mm"
 length = "20 m"
 count = 6
-due = "2025-07-06"
+due = "2025-07-04"
 
 [[order]]
 id = "TH-14"
@@ -202,7 +202,7 @@ fibre = "polyester"
 size = "12 mm"
 length = "80 m"
 count = 1
-due = "2025-07-05"
+due = "2025-07-04"
 
 [[order]]
 id = "TH-15"
@@ -298,7 +298,7 @@ fibre = "thornbury hemp"
 size = "12 mm"
 length = "15 m"
 count = 1
-due = "2025-07-27"
+due = "2025-07-25"
 ends = ["eye", "back"]
 eye = "250 mm"
 load = "3 kN"
@@ -311,6 +311,6 @@ fibre = "thornbury hemp"
 size = "20 mm"
 length = "10 m"
 count = 6
-due = "2025-07-26"
+due = "2025-07-25"
 load = "3 kN"
 use = "static"

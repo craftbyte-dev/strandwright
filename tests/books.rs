@@ -417,3 +417,35 @@ fn breaks_against_a_second_record() {
     ]);
     assert!(out.contains("no difference"), "{out}");
 }
+
+#[test]
+fn no_example_book_is_due_on_a_day_its_ropery_is_shut() {
+    for name in [
+        "brackenholme.toml",
+        "saltcote.toml",
+        "wrenhaven.toml",
+        "thornbury.toml",
+    ] {
+        let b = strandwright::book::read(std::path::Path::new(&example(name))).unwrap();
+        for o in &b.orders {
+            let Some(due) = o.due else { continue };
+            assert!(
+                !due.is_weekend(),
+                "{name} {} is due on a weekend, {due}",
+                o.id
+            );
+            assert!(
+                !b.ropery.closed.contains(&due),
+                "{name} {} is due on a closed day",
+                o.id
+            );
+            if let Some(start) = b.ropery.start {
+                assert!(
+                    due >= start,
+                    "{name} {} is due before the walk starts",
+                    o.id
+                );
+            }
+        }
+    }
+}

@@ -49,6 +49,27 @@ pub(super) fn stock_rules(book: &Book, runs: &[Run], found: &mut Vec<Finding>) {
 
 /// Rules about the calendar, when the book has a start date.
 pub(super) fn due_rules(book: &Book, runs: &[Run], found: &mut Vec<Finding>) -> Result<()> {
+    for o in &book.orders {
+        let Some(due) = o.due else { continue };
+        if book.ropery.closed.contains(&due) || due.is_weekend() {
+            found.push(Finding::new(
+                Severity::Warning,
+                Some(&o.id),
+                "due",
+                format!("it is due on {due}, a day the ropery is shut; agree the day before"),
+            ));
+        }
+        if let Some(start) = book.ropery.start {
+            if due < start {
+                found.push(Finding::new(
+                    Severity::Fault,
+                    Some(&o.id),
+                    "due",
+                    format!("it is due on {due}, before the walk starts on {start}"),
+                ));
+            }
+        }
+    }
     if book.ropery.start.is_none() {
         return Ok(());
     }

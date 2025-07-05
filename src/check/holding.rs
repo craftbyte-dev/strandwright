@@ -33,6 +33,14 @@ pub fn working_load(order: &crate::book::Order) -> Result<f64> {
 pub(super) fn strength_rules(book: &Book, found: &mut Vec<Finding>) -> Result<()> {
     for o in &book.orders {
         let id = Some(o.id.as_str());
+        if o.load.is_some() && o.use_.is_none() {
+            found.push(Finding::new(
+                Severity::Warning,
+                id,
+                "use",
+                "a load with no use given is taken as static, a factor of five; say what the rope is for".to_string(),
+            ));
+        }
         if let Some(load) = o.load {
             let can = working_load(o)?;
             if can < load {
