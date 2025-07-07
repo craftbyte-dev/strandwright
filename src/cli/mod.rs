@@ -91,6 +91,9 @@ enum Command {
     Cost {
         /// The order book, a TOML file
         book: std::path::PathBuf,
+        /// Show what each run of the walk costs instead of each order
+        #[arg(long)]
+        runs: bool,
     },
     /// Check an order book for anything that cannot be made as ordered; exits 3 on a finding
     Check {
@@ -797,7 +800,8 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
                 out,
             )
         }
-        Command::Cost { book } => cost_command(&book, cli.imperial, out),
+        Command::Cost { book, runs: true } => run_costs_command(&book, cli.imperial, out),
+        Command::Cost { book, runs: false } => cost_command(&book, cli.imperial, out),
         Command::Schedule {
             book,
             from,

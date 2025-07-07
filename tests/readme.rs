@@ -114,3 +114,37 @@ fn every_example_file_the_readme_names_is_there() {
     }
     assert!(named >= 2);
 }
+
+#[test]
+fn the_readme_names_every_field_the_template_writes() {
+    let readme =
+        std::fs::read_to_string(format!("{}/README.md", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let section = readme
+        .split("## The order book's fields")
+        .nth(1)
+        .unwrap()
+        .split("\n## ")
+        .next()
+        .unwrap();
+    let starter = strandwright::template::Starter {
+        name: "R".into(),
+        walk: 300.0,
+        system: strandwright::units::System::Metric,
+        fibre: "hemp".into(),
+        currency: "GBP".into(),
+    };
+    let template = strandwright::template::order_book(&starter).unwrap();
+    let mut fields = 0;
+    for line in template.lines() {
+        let Some((key, _)) = line.split_once(" = ") else {
+            continue;
+        };
+        let key = key.trim();
+        assert!(
+            section.contains(&format!("`{key}`")),
+            "the README does not name the field {key}"
+        );
+        fields += 1;
+    }
+    assert!(fields > 25, "{fields}");
+}

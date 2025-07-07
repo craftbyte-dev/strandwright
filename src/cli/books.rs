@@ -584,3 +584,55 @@ pub(super) fn quote_command(
     }
     Ok(0)
 }
+
+pub(super) fn run_costs_command(
+    path: &std::path::Path,
+    imperial: bool,
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let (b, sys) = open(path, imperial)?;
+    let r = &b.ropery;
+    let runs = crate::plan::runs(&b)?;
+    let money = |v: f64| units::fixed(v, 2);
+    let mut t = Table::new(&["run", "rope", "walk h", "spin h", "labour", "fibre", "cost"])
+        .text_columns(&[1]);
+    let mut total = 0.0;
+    for (i, run) in runs.iter().enumerate() {
+        let w = crate::schedule::work(&b, run)?;
+        let labour = (w.walk() * r.crew as f64 + w.spinning) * r.wage * (1.0 + r.overhead);
+        let d = &run.design;
+        let hawsers = if d.geometry.cable.is_some() { 3 } else { 1 };
+        let yarns = d.rope.construction.kind.strands() * hawsers * d.rope.yarns;
+        let yarn_kg = yarns as f64 * run.drawn * d.rope.yarn_tex * 1e-6;
+        let fibre_kg = yarn_kg / (1.0 - crate::walk::spinning_waste(&d.rope));
+        let fibre = fibre_kg * b.stock_of(d.rope.fibre).map_or(0.0, |s| s.price);
+        total += labour + fibre;
+        t.row(vec![
+            (i + 1).to_string(),
+            make_text(d, sys),
+            units::fixed(w.walk(), 1),
+            units::fixed(w.spinning, 1),
+            money(labour),
+            money(fibre),
+            money(labour + fibre),
+        ]);
+    }
+    write_out(
+        out,
+        &format!(
+            "in {}, labour with its overhead, tar left out\n\n",
+            r.currency
+        ),
+    )?;
+    write_out(out, &t.render())?;
+    write_out(
+        out,
+        &format!(
+            "\n{} runs cost {} {}\n",
+            runs.len(),
+            money(total),
+            r.currency
+        ),
+    )?;
+    Ok(0)
+}

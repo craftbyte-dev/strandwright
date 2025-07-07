@@ -122,6 +122,21 @@ warning  SC-21  sunlight  polypropylene perishes in sunlight; ask for a stabilis
 `check` exits 3 when it finds anything, so a script can stop on it; so do `plan`, `schedule`,
 `cost`, `breaks` and `log` when they have something to look at.
 
+## The order book's fields
+
+The `[ropery]` table: `name`, `walk`, `end_waste`, `units`, `forming`, `laying`, `method`,
+`spinners`, `spin_per_hour`, `hours`, `crew`, `wage`, `currency`, `overhead`, `margin`,
+`tar_price`, `start`, `setup` and `closed`. Only `name` and `walk` are needed.
+
+A `[[fibre]]` table names a fibre of the ropery's own: `name`, `like` (the catalogue fibre it
+is like), and any of `tenacity`, `elongation`, `guide` and `note` from its own tests.
+
+A `[[stock]]` table is fibre in the store: `fibre`, `held` and `price`.
+
+An `[[order]]` table: `id`, `customer`, `fibre`, `size` and `length` are needed; then `count`,
+`kind`, `hardness`, `lay`, `lay_angle`, `strand_angle`, `yarn`, `tarred`, `ends`, `eye`,
+`due`, `load`, `use`, `floats` and `exposure`.
+
 ## Commands
 
 | command | does |

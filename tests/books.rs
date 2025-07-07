@@ -449,3 +449,17 @@ fn no_example_book_is_due_on_a_day_its_ropery_is_shut() {
         }
     }
 }
+
+#[test]
+fn cost_by_the_run() {
+    let out = ok(&["cost", &example("brackenholme.toml"), "--runs"]);
+    assert!(out.starts_with("in GBP, labour with its overhead"), "{out}");
+    assert!(out.contains("7 runs cost"), "{out}");
+    assert_eq!(
+        out.lines()
+            .filter(|l| l.chars().next().is_some_and(|c| c.is_ascii_digit()) && l.contains(" mm "))
+            .count(),
+        7,
+        "{out}"
+    );
+}
