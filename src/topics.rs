@@ -207,3 +207,24 @@ pub fn wrap(text: &str, width: usize) -> String {
     out.push('\n');
     out
 }
+
+/// The topics whose summary or text mention a word, in order, with the sentence that does.
+pub fn search(word: &str) -> Vec<(&'static Topic, String)> {
+    let key = word.trim().to_ascii_lowercase();
+    if key.is_empty() {
+        return Vec::new();
+    }
+    TOPICS
+        .iter()
+        .filter_map(|t| {
+            let text = format!("{}. {}", t.summary, t.text);
+            let sentence = text
+                .split(". ")
+                .find(|s| s.to_ascii_lowercase().contains(&key))?
+                .trim()
+                .trim_end_matches('.')
+                .to_string();
+            Some((t, sentence))
+        })
+        .collect()
+}

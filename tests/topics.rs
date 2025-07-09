@@ -48,3 +48,29 @@ fn explain_lists_and_explains() {
     assert!(out.contains("forming hooks"), "{out}");
     assert_eq!(common::run(&["explain", "knitting"]).0, 2);
 }
+
+#[test]
+fn topics_are_searched_by_a_word() {
+    let hits = topics::search("sledge");
+    let names: Vec<&str> = hits.iter().map(|(t, _)| t.name).collect();
+    assert!(
+        names.contains(&"fore-turn") && names.contains(&"top"),
+        "{names:?}"
+    );
+    for (_, sentence) in &hits {
+        assert!(
+            sentence.to_ascii_lowercase().contains("sledge"),
+            "{sentence}"
+        );
+    }
+    assert!(topics::search("submarine").is_empty());
+    // a word in a summary is found as well as one in the text
+    let hits = topics::search("endless");
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].0.name, "grommet");
+    assert!(topics::search("  ").is_empty());
+    let out = common::ok(&["explain", "--find", "Tar"]);
+    assert!(out.lines().any(|l| l.starts_with("tar: ")), "{out}");
+    let out = common::ok(&["explain", "--find", "submarine"]);
+    assert!(out.contains("no topic mentions"), "{out}");
+}

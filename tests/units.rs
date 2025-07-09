@@ -226,3 +226,21 @@ fn percentages_need_their_sign() {
     assert!(units::percent("inf%").is_err());
     assert!(units::percent("%").is_err());
 }
+
+#[test]
+fn every_unit_round_trips_through_the_base() {
+    for d in Dimension::ALL {
+        for (name, _) in units::units_of(d) {
+            for v in [0.37, 1.0, 12.5, 480.0] {
+                let base = units::to_base(d, v, name).unwrap();
+                let back = units::from_base(d, base, name).unwrap();
+                assert!(
+                    (back - v).abs() < 1e-9 * v,
+                    "{d:?} {name}: {v} came back {back}"
+                );
+                let read = units::read(d, &format!("{v} {name}")).unwrap();
+                assert!((read - base).abs() <= 1e-12 * base.abs(), "{d:?} {name}");
+            }
+        }
+    }
+}

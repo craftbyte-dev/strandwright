@@ -171,6 +171,9 @@ enum Command {
     Explain {
         /// The topic, as lay or fore-turn
         topic: Option<String>,
+        /// Find the topics that mention a word instead
+        #[arg(long, conflicts_with = "topic")]
+        find: Option<String>,
     },
     /// Write a starting order book for a ropery, with a note on every field
     New {
@@ -812,7 +815,20 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
             let files = (csv.as_deref(), svg.as_deref());
             schedule_command(&book, from.as_deref(), files, cli.imperial, out)
         }
-        Command::Explain { topic } => explain_command(topic.as_deref(), out),
+        Command::Explain {
+            find: Some(word), ..
+        } => {
+            let hits = crate::topics::search(&word);
+            if hits.is_empty() {
+                write_out(out, &format!("no topic mentions {word}\n"))?;
+                return Ok(0);
+            }
+            for (t, sentence) in hits {
+                write_out(out, &format!("{}: {sentence}.\n", t.name))?;
+            }
+            Ok(0)
+        }
+        Command::Explain { topic, .. } => explain_command(topic.as_deref(), out),
         Command::Identify {
             size,
             weight,
