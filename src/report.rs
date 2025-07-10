@@ -62,7 +62,47 @@ pub fn draw_sections(
         )?;
         links.push((o.id.clone(), file));
     }
+    // the walk and the schedule go in under names no order id can take
+    let runs = plan::runs(book)?;
+    let walk = crate::drawings::walk_layout(
+        &format!("{}: runs of the walk", book.ropery.name),
+        &runs,
+        &book.ropery.walk,
+    );
+    crate::svg::save(&dir.join("walk.svg"), &walk)?;
+    links.push((WALK.to_string(), "walk.svg".to_string()));
+    if book.ropery.start.is_some() {
+        let slots = schedule::schedule(book, &runs, None)?;
+        let bars: Vec<crate::drawings::Bar> = slots
+            .iter()
+            .map(|s| crate::drawings::Bar {
+                label: format!("run {}: {}", s.run + 1, runs[s.run].orders().join(" ")),
+                start: s.start,
+                end: s.end,
+                late: s.late().is_some(),
+            })
+            .collect();
+        let chart = crate::drawings::schedule_chart(
+            &format!("{}: the walk", book.ropery.name),
+            &bars,
+            book.ropery.hours,
+        );
+        crate::svg::save(&dir.join("schedule.svg"), &chart)?;
+        links.push((SCHEDULE.to_string(), "schedule.svg".to_string()));
+    }
     Ok(links)
+}
+
+/// The link key of the walk layout among a report's drawings.
+pub const WALK: &str = " walk";
+/// The link key of the schedule chart among a report's drawings.
+pub const SCHEDULE: &str = " schedule";
+
+fn linked<'a>(drawings: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    drawings
+        .iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, f)| f.as_str())
 }
 
 /// The report, each order's section linked from its drawing where one is given.
@@ -147,6 +187,9 @@ pub fn report_with(book: &Book, sys: System, drawings: &[(String, String)]) -> R
     }
     let runs = plan::runs(book)?;
     let _ = writeln!(s, "## Runs of the walk\n");
+    if let Some(file) = linked(drawings, WALK) {
+        let _ = writeln!(s, "![the runs along the walk]({file})\n");
+    }
     let rows: Vec<Vec<String>> = runs
         .iter()
         .enumerate()
@@ -181,6 +224,9 @@ pub fn report_with(book: &Book, sys: System, drawings: &[(String, String)]) -> R
     s.push_str(&table(&["fibre", "needed", "held", "to buy"], &rows));
     if book.ropery.start.is_some() {
         let _ = writeln!(s, "\n## Schedule\n");
+        if let Some(file) = linked(drawings, SCHEDULE) {
+            let _ = writeln!(s, "![the schedule]({file})\n");
+        }
         let slots = schedule::schedule(book, &runs, None)?;
         let rows: Vec<Vec<String>> = slots
             .iter()

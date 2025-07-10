@@ -98,3 +98,38 @@ fn the_report_links_a_drawing_for_every_order() {
     let plain = common::ok(&["report", &example("wrenhaven.toml")]);
     assert!(!plain.contains("cut square]("), "{plain}");
 }
+
+#[test]
+fn the_report_links_the_walk_and_the_schedule_too() {
+    let dir = std::env::temp_dir().join(format!("strandwright-report-more-{}", std::process::id()));
+    let out = common::ok(&[
+        "report",
+        &example("brackenholme.toml"),
+        "--drawings",
+        dir.to_str().unwrap(),
+    ]);
+    assert!(
+        out.contains("![the runs along the walk](walk.svg)"),
+        "{out}"
+    );
+    assert!(out.contains("![the schedule](schedule.svg)"), "{out}");
+    assert!(std::fs::read_to_string(dir.join("walk.svg"))
+        .unwrap()
+        .contains("foot of the walk"));
+    assert!(std::fs::read_to_string(dir.join("schedule.svg"))
+        .unwrap()
+        .contains("day 1"));
+    // a book with no start has no schedule to draw
+    let plain = dir.join("nostart.toml");
+    std::fs::write(&plain, "[ropery]\nname = \"R\"\nwalk = \"300 m\"\n[[order]]\nid = \"A\"\ncustomer = \"c\"\nfibre = \"hemp\"\nsize = \"16 mm\"\nlength = \"20 m\"\n").unwrap();
+    let out = common::ok(&[
+        "report",
+        plain.to_str().unwrap(),
+        "--drawings",
+        dir.join("plain").to_str().unwrap(),
+    ]);
+    assert!(
+        out.contains("walk.svg") && !out.contains("schedule.svg"),
+        "{out}"
+    );
+}
