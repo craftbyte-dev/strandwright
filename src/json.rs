@@ -147,3 +147,42 @@ pub fn schedule(b: &Book, from: Option<crate::date::Date>) -> Result<Value> {
         .collect();
     Ok(json!({"slots": list}))
 }
+
+/// The fibre catalogue as JSON, in the crate's units.
+pub fn fibres() -> Value {
+    let list: Vec<Value> = crate::fibre::all()
+        .map(|f| {
+            json!({
+                "name": f.name,
+                "aliases": f.aliases,
+                "natural": f.is_staple(),
+                "density_kg_m3": f.density,
+                "tenacity_n_per_tex": f.tenacity,
+                "wet_factor": f.wet,
+                "elongation": f.elongation,
+                "regain": f.regain,
+                "staple_m": f.staple,
+                "floats": f.floats,
+                "melts_c": f.melts,
+                "sunlight": f.sunlight.word(),
+                "rot": f.rot.word(),
+                "wear": f.wear.word(),
+                "guide_n_per_mm2": f.guide,
+            })
+        })
+        .collect();
+    json!({"fibres": list})
+}
+
+/// The knots and splices, and the uses with their factors, as JSON.
+pub fn knots() -> Value {
+    let ends: Vec<Value> = crate::knots::all()
+        .iter()
+        .map(|t| json!({"name": t.name, "keeps": t.efficiency, "splice": t.splice}))
+        .collect();
+    let uses: Vec<Value> = crate::knots::uses()
+        .iter()
+        .map(|u| json!({"name": u.name, "factor": u.factor}))
+        .collect();
+    json!({"ends": ends, "uses": uses})
+}

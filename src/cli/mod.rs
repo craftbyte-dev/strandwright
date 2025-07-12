@@ -358,6 +358,9 @@ enum Command {
         /// Only the natural or only the synthetic fibres
         #[arg(long)]
         only: Option<String>,
+        /// Print the whole catalogue as JSON instead
+        #[arg(long, conflicts_with_all = ["sort", "only"])]
+        json: bool,
     },
     /// Everything the catalogue knows about one fibre
     Fibre {
@@ -414,7 +417,11 @@ enum Command {
     /// What a rope will hold: built up from its yarns, against the tables, and at work
     Strength(StrengthArgs),
     /// List the knots and splices with the strength they keep, and the factor for each use
-    Knots,
+    Knots {
+        /// Print them as JSON instead
+        #[arg(long)]
+        json: bool,
+    },
     /// How far a rope stretches under load, what it stores, and the force of a caught fall
     Stretch(StretchArgs),
     /// The tucks and rope a splice takes, and the length to cut for a finished rope
@@ -926,7 +933,8 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         } => new_command(&name, &walk, &fibre, &currency, output.as_deref(), sys, out),
         Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
         Command::Show { quantity } => show_command(&quantity, sys, out),
-        Command::Fibres { sort, only } => fibres_command(&sort, only.as_deref(), out),
+        Command::Fibres { json: true, .. } => print_json(&crate::json::fibres(), out),
+        Command::Fibres { sort, only, .. } => fibres_command(&sort, only.as_deref(), out),
         Command::Fibre { name } => fibre_command(&name, out),
         Command::Yarn(a) => yarn_command(&a, sys, out),
         Command::Measure {
@@ -966,7 +974,8 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         } => walk_command(&rope, walk.as_deref(), length.as_deref(), &waste, sys, out),
         Command::Hooks(a) => hooks_command(&a, sys, out),
         Command::Strength(a) => strength_command(&a, sys, out),
-        Command::Knots => knots_command(out),
+        Command::Knots { json: true } => print_json(&crate::json::knots(), out),
+        Command::Knots { json: false } => knots_command(out),
         Command::Stretch(a) => stretch_command(&a, sys, out),
         Command::Splice(a) => splice_command(&a, sys, out),
         Command::Draw {

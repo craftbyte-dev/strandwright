@@ -85,3 +85,42 @@ fn a_schedule_as_json() {
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     assert!(v["slots"][0]["days_late"].as_i64().unwrap() > 0);
 }
+
+#[test]
+fn the_catalogues_as_json() {
+    let v: serde_json::Value = serde_json::from_str(&common::ok(&["fibres", "--json"])).unwrap();
+    let fibres = v["fibres"].as_array().unwrap();
+    assert_eq!(fibres.len(), strandwright::fibre::all().count());
+    let manila = fibres.iter().find(|f| f["name"] == "manila").unwrap();
+    assert_eq!(manila["aliases"][0], "abaca");
+    assert_eq!(manila["natural"], true);
+    assert!(fibres.iter().find(|f| f["name"] == "nylon").unwrap()["staple_m"].is_null());
+    let v: serde_json::Value = serde_json::from_str(&common::ok(&["knots", "--json"])).unwrap();
+    assert!(v["ends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["name"] == "bowline" && e["keeps"] == 0.6));
+    assert!(v["uses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|u| u["name"] == "people" && u["factor"] == 12.0));
+    assert_eq!(common::run(&["fibres", "--json", "--sort", "name"]).0, 2);
+}
+
+#[test]
+fn the_fibres_json_matches_the_catalogue_entry_for_entry() {
+    let v: serde_json::Value = serde_json::from_str(&common::ok(&["fibres", "--json"])).unwrap();
+    for (j, f) in v["fibres"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(strandwright::fibre::all())
+    {
+        assert_eq!(j["name"], f.name);
+        assert_eq!(j["tenacity_n_per_tex"].as_f64().unwrap(), f.tenacity);
+        assert_eq!(j["guide_n_per_mm2"].as_f64().unwrap(), f.guide);
+        assert_eq!(j["floats"].as_bool().unwrap(), f.floats);
+    }
+}
