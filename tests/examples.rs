@@ -54,3 +54,24 @@ fn the_examples_command_lists_them_all() {
     assert_eq!(out.lines().count(), EXAMPLES.len() + 1);
     assert!(out.contains("strandwright design --fibre manila"), "{out}");
 }
+
+#[test]
+fn every_command_answers_help() {
+    for name in command_names() {
+        let (code, out) = common::run(&[&name, "--help"]);
+        assert_eq!(code, 0, "{name} --help gave {code}");
+        assert!(out.contains("Usage: strandwright"), "{name}: {out}");
+        assert!(
+            out.lines().next().is_some_and(|l| !l.trim().is_empty()),
+            "{name} says nothing first"
+        );
+    }
+}
+
+#[test]
+fn every_command_refuses_an_unknown_flag() {
+    for name in command_names() {
+        let (code, out) = common::run(&[&name, "--no-such-flag"]);
+        assert_eq!(code, 2, "{name}: {out}");
+    }
+}

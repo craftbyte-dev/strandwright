@@ -186,3 +186,24 @@ pub fn knots() -> Value {
         .collect();
     json!({"ends": ends, "uses": uses})
 }
+
+/// What the check finds in a book, as JSON: every finding, faults first, and the counts.
+pub fn findings(b: &Book) -> Result<Value> {
+    let found = crate::check::check(b)?;
+    let faults = found
+        .iter()
+        .filter(|f| f.severity == crate::check::Severity::Fault)
+        .count();
+    let list: Vec<Value> = found
+        .iter()
+        .map(|f| {
+            json!({
+                "severity": f.severity.word(),
+                "order": f.order,
+                "rule": f.rule,
+                "message": f.message,
+            })
+        })
+        .collect();
+    Ok(json!({"faults": faults, "warnings": found.len() - faults, "findings": list}))
+}

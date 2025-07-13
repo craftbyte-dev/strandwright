@@ -124,3 +124,22 @@ fn the_fibres_json_matches_the_catalogue_entry_for_entry() {
         assert_eq!(j["floats"].as_bool().unwrap(), f.floats);
     }
 }
+
+#[test]
+fn the_check_as_json_keeps_its_exit_code() {
+    let (code, out) = common::run(&["check", &example("thornbury.toml"), "--json"]);
+    assert_eq!(code, 3);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["faults"], 3);
+    assert_eq!(v["warnings"], 1);
+    let first = &v["findings"][0];
+    assert_eq!(first["severity"], "fault");
+    assert_eq!(first["rule"], "strength");
+    let stock = v["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "stock")
+        .unwrap();
+    assert!(stock["order"].is_null());
+}

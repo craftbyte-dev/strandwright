@@ -99,6 +99,12 @@ enum Command {
     Check {
         /// The order book, a TOML file
         book: std::path::PathBuf,
+        /// Print the findings as JSON; the exit code is the same
+        #[arg(long)]
+        json: bool,
+        /// Only the findings of one rule: walk, yarns, size, strength, stock, due and so on
+        #[arg(long, conflicts_with = "json")]
+        rule: Option<String>,
     },
     /// What a record of break tests shows of a rope's strength; exits 3 when it falls short
     Breaks {
@@ -720,7 +726,17 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Plan { book, csv, svg, .. } => {
             plan_command(&book, (csv.as_deref(), svg.as_deref()), cli.imperial, out)
         }
-        Command::Check { book } => check_command(&book, cli.imperial, out),
+        Command::Check {
+            book, json: true, ..
+        } => {
+            let v = crate::json::findings(&crate::book::read(&book)?)?;
+            let any = v["findings"].as_array().is_some_and(|f| !f.is_empty());
+            print_json(&v, out)?;
+            Ok(if any { 3 } else { 0 })
+        }
+        Command::Check { book, rule, .. } => {
+            check_command(&book, rule.as_deref(), cli.imperial, out)
+        }
         Command::Report {
             book,
             output,

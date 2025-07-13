@@ -240,3 +240,25 @@ fn a_load_with_no_use_is_taken_as_static() {
     ));
     assert!(!f.iter().any(|x| x.rule == "use"), "{f:?}");
 }
+
+#[test]
+fn the_check_shows_one_rule_when_asked() {
+    let path = format!("{}/examples/thornbury.toml", env!("CARGO_MANIFEST_DIR"));
+    let (code, out) = common_run(&["check", &path, "--rule", "stock"]);
+    assert_eq!(code, 3, "{out}");
+    assert!(out.contains("nylon") && !out.contains("strength"), "{out}");
+    let (code, out) = common_run(&["check", &path, "--rule", "torque"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("nothing to look at"), "{out}");
+    assert_eq!(common_run(&["check", &path, "--rule", "colour"]).0, 2);
+}
+
+fn common_run(words: &[&str]) -> (u8, String) {
+    let mut args = vec!["strandwright".to_string()];
+    args.extend(words.iter().map(|w| w.to_string()));
+    let mut out = Vec::new();
+    match strandwright::cli::run(&args, &mut out) {
+        Ok(code) => (code, String::from_utf8(out).unwrap()),
+        Err(e) => (2, e.to_string()),
+    }
+}

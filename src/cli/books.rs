@@ -408,13 +408,29 @@ pub(super) fn cost_command(
     Ok(0)
 }
 
+/// The rules the check knows, by the names its findings carry.
+pub(super) const RULES: [&str; 11] = [
+    "walk", "yarns", "size", "strength", "use", "torque", "floats", "sunlight", "rot", "stock",
+    "due",
+];
+
 pub(super) fn check_command(
     path: &std::path::Path,
+    rule: Option<&str>,
     imperial: bool,
     out: &mut dyn Write,
 ) -> Result<u8> {
     let (b, _) = open(path, imperial)?;
-    let found = crate::check::check(&b)?;
+    let mut found = crate::check::check(&b)?;
+    if let Some(r) = rule {
+        if !RULES.contains(&r) {
+            return Err(Error::Parse {
+                what: "a rule of the check",
+                text: r.to_string(),
+            });
+        }
+        found.retain(|f| f.rule == r);
+    }
     if found.is_empty() {
         write_out(
             out,
