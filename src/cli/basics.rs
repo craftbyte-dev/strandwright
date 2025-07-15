@@ -98,7 +98,7 @@ pub(super) fn new_command(
 }
 
 /// The catalogues `list` knows, with what each holds.
-pub(super) const LISTS: [(&str, &str); 7] = [
+pub(super) const LISTS: [(&str, &str); 8] = [
     ("constructions", "hawser, shroud and cable lay"),
     ("hardness", "soft, medium and hard lay and their angles"),
     (
@@ -112,6 +112,7 @@ pub(super) const LISTS: [(&str, &str); 7] = [
     ("tar", "tarring, the tar taken up and the strength kept"),
     ("sizes", "the stock sizes rope is sold in"),
     ("units", "every unit the readers know, by kind"),
+    ("rules", "the rules the check applies to an order book"),
 ];
 
 pub(super) fn list_command(what: Option<&str>, sys: System, out: &mut dyn Write) -> Result<u8> {
@@ -212,6 +213,13 @@ pub(super) fn list_command(what: Option<&str>, sys: System, out: &mut dyn Write)
                 .map(|&d| sys.size(d))
                 .collect();
             format!("{}\n", sizes.join(", "))
+        }
+        "rules" => {
+            let mut t = Table::new(&["rule", "finds"]).text_columns(&[1]);
+            for (name, finds) in crate::check::RULES {
+                t.row(vec![name.to_string(), finds.to_string()]);
+            }
+            t.render()
         }
         "units" => {
             let mut t = Table::new(&["kind", "units"]).text_columns(&[1]);

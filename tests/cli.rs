@@ -1176,3 +1176,14 @@ fn identify_an_unknown_rope() {
         2
     );
 }
+
+#[test]
+fn list_the_checks_rules() {
+    let out = ok(&["list", "rules"]);
+    assert_eq!(
+        out.lines().count(),
+        strandwright::check::RULES.len() + 1,
+        "{out}"
+    );
+    assert!(out.contains("sunlight"), "{out}");
+}

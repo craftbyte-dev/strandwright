@@ -15,6 +15,36 @@ mod store;
 pub use holding::working_load;
 pub use making::{FEWEST_YARNS, MOST_YARNS, SIZE_TOLERANCE};
 
+/// Every rule the check knows, by the name its findings carry, with what it looks for.
+pub const RULES: [(&str, &str); 11] = [
+    ("walk", "a rope that needs more walk than the ropery has"),
+    (
+        "yarns",
+        "too few yarns to form a round strand, or too many for a plate",
+    ),
+    ("size", "a rope that comes out far from its ordered size"),
+    (
+        "strength",
+        "a rope too weak for the load the customer means to put on it",
+    ),
+    ("use", "a load given without saying what the rope is for"),
+    ("torque", "a laid rope hanging a load, which will spin"),
+    ("floats", "a rope that must float in a fibre that sinks"),
+    (
+        "sunlight",
+        "a fibre that perishes in sunlight, ordered for outdoors",
+    ),
+    (
+        "rot",
+        "an untarred natural fibre that rots, ordered for outdoors",
+    ),
+    (
+        "stock",
+        "fibre the store does not hold, or not enough of it",
+    ),
+    ("due", "a due date the ropery cannot keep"),
+];
+
 /// How much a finding matters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {

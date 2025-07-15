@@ -262,3 +262,41 @@ fn common_run(words: &[&str]) -> (u8, String) {
         Err(e) => (2, e.to_string()),
     }
 }
+
+#[test]
+fn every_finding_carries_a_listed_rule() {
+    let listed: Vec<&str> = check::RULES.iter().map(|(n, _)| *n).collect();
+    let root = env!("CARGO_MANIFEST_DIR");
+    let mut seen = std::collections::HashSet::new();
+    for name in [
+        "brackenholme.toml",
+        "saltcote.toml",
+        "wrenhaven.toml",
+        "thornbury.toml",
+    ] {
+        let b = book::read(std::path::Path::new(&format!("{root}/examples/{name}"))).unwrap();
+        for f in check::check(&b).unwrap() {
+            assert!(listed.contains(&f.rule), "{} is not listed", f.rule);
+            seen.insert(f.rule);
+        }
+    }
+    let extra = [
+        order("A", "").replace("50 m", "400 m"),
+        order("B", "floats = true\nexposure = \"outdoors\"\n").replace("manila", "hemp"),
+        order("C", "load = \"1 kN\"\n"),
+        order("D", "yarn = \"9 ktex\"\n").replace("24 mm", "12 mm"),
+        order("E", "exposure = \"outdoors\"\n").replace("manila", "polypropylene"),
+        order("F", "due = \"2025-05-01\"\n"),
+    ];
+    let text = format!("{HEAD}start = \"2025-06-02\"\n{}", extra.join(""));
+    for f in findings(&text) {
+        assert!(listed.contains(&f.rule), "{} is not listed", f.rule);
+        seen.insert(f.rule);
+    }
+    for (name, _) in check::RULES {
+        assert!(
+            seen.contains(name),
+            "the rule {name} never fired in the tests"
+        );
+    }
+}
