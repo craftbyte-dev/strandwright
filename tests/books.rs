@@ -463,3 +463,50 @@ fn cost_by_the_run() {
         "{out}"
     );
 }
+
+#[test]
+fn a_ropery_shows_its_own_fibres() {
+    let out = ok(&["info", &example("thornbury.toml")]);
+    assert!(out.contains("own fibre"), "{out}");
+    assert!(out.contains("thornbury hemp"), "{out}");
+    assert!(out.contains("dew retted"), "{out}");
+    let out = ok(&[
+        "fibre",
+        "thornbury hemp",
+        "--book",
+        &example("thornbury.toml"),
+    ]);
+    assert!(out.contains("38 cN/tex dry"), "{out}");
+    let out = ok(&["fibre", "manila", "--book", &example("thornbury.toml")]);
+    assert!(out.contains("abaca"), "{out}");
+    assert_eq!(run(&["fibre", "thornbury hemp"]).0, 2);
+    let v: serde_json::Value =
+        serde_json::from_str(&ok(&["info", &example("thornbury.toml"), "--json"])).unwrap();
+    assert_eq!(v["fibres"][0]["name"], "thornbury hemp");
+    let none: serde_json::Value =
+        serde_json::from_str(&ok(&["info", &example("saltcote.toml"), "--json"])).unwrap();
+    assert!(none["fibres"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn the_fibre_list_takes_in_a_roperys_own() {
+    let out = ok(&["fibres", "--book", &example("thornbury.toml")]);
+    assert!(
+        out.lines().nth(1).unwrap().starts_with("thornbury hemp"),
+        "{out}"
+    );
+    assert_eq!(
+        out.lines().filter(|l| l.starts_with("hemp ")).count(),
+        1,
+        "{out}"
+    );
+    let out = ok(&[
+        "fibres",
+        "--book",
+        &example("thornbury.toml"),
+        "--only",
+        "synthetic",
+    ]);
+    assert!(!out.contains("thornbury hemp"), "{out}");
+    assert_eq!(run(&["fibres", "--book", "no-such.toml"]).0, 2);
+}

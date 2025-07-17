@@ -2,8 +2,13 @@
 
 use super::*;
 
-pub(super) fn fibres_command(sort: &str, only: Option<&str>, out: &mut dyn Write) -> Result<u8> {
-    let mut list: Vec<&Fibre> = fibre::all().collect();
+pub(super) fn fibres_command(
+    sort: &str,
+    only: Option<&str>,
+    own: &[&'static Fibre],
+    out: &mut dyn Write,
+) -> Result<u8> {
+    let mut list: Vec<&Fibre> = own.iter().copied().chain(fibre::all()).collect();
     if let Some(o) = only {
         let origin = match o.trim().to_ascii_lowercase().as_str() {
             "natural" => Origin::Natural,
@@ -62,7 +67,10 @@ density in kg/m3; strength of a single fibre, dry; wet as a share of dry
 }
 
 pub(super) fn fibre_command(name: &str, out: &mut dyn Write) -> Result<u8> {
-    let f = fibre::named(name)?;
+    fibre_shown(fibre::named(name)?, out)
+}
+
+pub(super) fn fibre_shown(f: &Fibre, out: &mut dyn Write) -> Result<u8> {
     let origin = match f.origin {
         Origin::Natural => "natural",
         Origin::Synthetic => "synthetic",

@@ -367,11 +367,17 @@ enum Command {
         /// Print the whole catalogue as JSON instead
         #[arg(long, conflicts_with_all = ["sort", "only"])]
         json: bool,
+        /// An order book whose own fibres to list with the catalogue's, first
+        #[arg(long, conflicts_with = "json")]
+        book: Option<std::path::PathBuf>,
     },
     /// Everything the catalogue knows about one fibre
     Fibre {
         /// The fibre, by name or another name it goes by
         name: String,
+        /// An order book whose own fibres to look in first
+        #[arg(long)]
+        book: Option<std::path::PathBuf>,
     },
     /// A yarn's size, twist angle and strength, and the twist that makes it strongest
     Yarn(YarnArgs),
@@ -950,8 +956,26 @@ pub fn run(args: &[String], out: &mut dyn Write) -> Result<u8> {
         Command::Convert { quantity, unit } => convert_command(&quantity, &unit, out),
         Command::Show { quantity } => show_command(&quantity, sys, out),
         Command::Fibres { json: true, .. } => print_json(&crate::json::fibres(), out),
-        Command::Fibres { sort, only, .. } => fibres_command(&sort, only.as_deref(), out),
-        Command::Fibre { name } => fibre_command(&name, out),
+        Command::Fibres {
+            sort, only, book, ..
+        } => {
+            let own = match book {
+                Some(p) => crate::book::read(&p)?.fibres,
+                None => Vec::new(),
+            };
+            fibres_command(&sort, only.as_deref(), &own, out)
+        }
+        Command::Fibre { name, book } => {
+            let own = match book {
+                Some(p) => crate::book::read(&p)?.fibres,
+                None => Vec::new(),
+            };
+            let key = name.trim().to_ascii_lowercase();
+            match own.into_iter().find(|f| f.name == key) {
+                Some(f) => fibre_shown(f, out),
+                None => fibre_command(&name, out),
+            }
+        }
         Command::Yarn(a) => yarn_command(&a, sys, out),
         Command::Measure {
             size,

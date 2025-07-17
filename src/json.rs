@@ -84,6 +84,12 @@ pub fn book(b: &Book) -> Result<Value> {
             "start": r.start.map(|d| d.to_string()),
         },
         "stock": stock,
+        "fibres": b.fibres.iter().map(|f| json!({
+            "name": f.name,
+            "tenacity_n_per_tex": f.tenacity,
+            "elongation": f.elongation,
+            "guide_n_per_mm2": f.guide,
+        })).collect::<Vec<Value>>(),
         "orders": orders,
     }))
 }

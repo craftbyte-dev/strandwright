@@ -67,6 +67,21 @@ pub(super) fn info_command(
         ),
     ];
     write_out(out, &table::pairs(&rows))?;
+    if !b.fibres.is_empty() {
+        let mut t =
+            Table::new(&["own fibre", "cN/tex", "stretch", "guide", "note"]).text_columns(&[4]);
+        for f in &b.fibres {
+            t.row(vec![
+                f.name.to_string(),
+                units::fixed(f.tenacity * 100.0, 0),
+                percent(f.elongation, 1),
+                units::fixed(f.guide, 1),
+                f.note.to_string(),
+            ]);
+        }
+        write_out(out, "\n")?;
+        write_out(out, &t.render())?;
+    }
     if !b.stock.is_empty() {
         let mut t = Table::new(&["fibre", "held", "price a kg"]);
         for s in &b.stock {
