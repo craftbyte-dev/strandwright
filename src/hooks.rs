@@ -132,3 +132,39 @@ pub fn crank_turns(hook_turns: f64, ratio: f64) -> Result<f64> {
     positive("a gear ratio", ratio)?;
     Ok(hook_turns / ratio)
 }
+
+/// One line of a laying tally: how far the top has run from the sledge, the rope laid behind
+/// it, and the laying hook's turns so far.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tally {
+    /// Share of the laying done.
+    pub share: f64,
+    /// The top's distance from the sledge's starting place, m.
+    pub top: f64,
+    /// Rope laid behind the top, m.
+    pub laid: f64,
+    /// Turns of the laying hook so far.
+    pub turns: f64,
+}
+
+/// A tally of the laying in `steps` even parts: the crew marks the walk at each and checks
+/// the turns as the top passes. The sledge comes up as the rope shortens, so the top's place
+/// is the strand's length laid less the sledge's travel so far.
+pub fn tally(t: &Turns, steps: usize) -> Result<Vec<Tally>> {
+    if steps == 0 || steps > 100 {
+        return Err(Error::range("a tally has from 1 to 100 steps"));
+    }
+    Ok((0..=steps)
+        .map(|k| {
+            let share = k as f64 / steps as f64;
+            let laid = t.rope * share;
+            let travel = t.laying_travel() * share;
+            Tally {
+                share,
+                top: laid + travel,
+                laid,
+                turns: t.laying * share,
+            }
+        })
+        .collect())
+}

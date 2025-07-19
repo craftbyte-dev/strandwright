@@ -85,3 +85,22 @@ fn methods_and_cranks() {
     let g = r.geometry().unwrap();
     assert!(hooks::turns(&g, 0.0, Method::AfterTurn).is_err());
 }
+
+#[test]
+fn a_tally_runs_from_nothing_to_the_whole_laying() {
+    let r = rope(Kind::Hawser);
+    let g = r.geometry().unwrap();
+    let t = hooks::turns(&g, 300.0, Method::AfterTurn).unwrap();
+    let lines = hooks::tally(&t, 10).unwrap();
+    assert_eq!(lines.len(), 11);
+    assert_eq!(lines[0].turns, 0.0);
+    assert_eq!(lines[0].top, 0.0);
+    let last = lines.last().unwrap();
+    assert!((last.turns - t.laying).abs() < 1e-9);
+    assert!((last.laid - t.rope).abs() < 1e-9);
+    // at the end the top has run the strands' whole length
+    assert!((last.top - t.strand).abs() < 1e-9);
+    assert!(lines.windows(2).all(|w| w[1].top > w[0].top));
+    assert!(hooks::tally(&t, 0).is_err());
+    assert!(hooks::tally(&t, 500).is_err());
+}

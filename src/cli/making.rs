@@ -220,6 +220,9 @@ pub(super) struct HooksArgs {
     /// Hook turns for each turn of a hand crank, to count the crank's turns
     #[arg(long)]
     ratio: Option<f64>,
+    /// Also print a tally of the laying in this many even steps, to mark on the walk
+    #[arg(long)]
+    tally: Option<usize>,
 }
 
 pub(super) fn hooks_command(a: &HooksArgs, sys: System, out: &mut dyn Write) -> Result<u8> {
@@ -319,6 +322,24 @@ pub(super) fn hooks_command(a: &HooksArgs, sys: System, out: &mut dyn Write) -> 
         ),
     ));
     write_out(out, &table::pairs(&rows))?;
+    if let Some(steps) = a.tally {
+        let mut tt = Table::new(&[
+            "laid",
+            "top from the sledge",
+            "rope behind it",
+            "laying turns",
+        ]);
+        for line in hooks::tally(&t, steps)? {
+            tt.row(vec![
+                percent(line.share, 0),
+                sys.show(l, line.top),
+                sys.show(l, line.laid),
+                units::fixed(line.turns, 0),
+            ]);
+        }
+        write_out(out, "\n")?;
+        write_out(out, &tt.render())?;
+    }
     Ok(0)
 }
 

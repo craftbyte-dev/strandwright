@@ -1187,3 +1187,24 @@ fn list_the_checks_rules() {
     );
     assert!(out.contains("sunlight"), "{out}");
 }
+
+#[test]
+fn hooks_prints_a_tally_for_the_walk() {
+    let out = ok(&[
+        "hooks", "--fibre", "manila", "--size", "24 mm", "--walk", "300 m", "--tally", "4",
+    ]);
+    assert!(out.contains("top from the sledge"), "{out}");
+    assert!(out.lines().any(|l| l.starts_with("100%")), "{out}");
+    assert_eq!(
+        out.lines()
+            .filter(|l| l.contains('%') && l.contains(" m "))
+            .count(),
+        5,
+        "{out}"
+    );
+    assert_eq!(
+        run(&["hooks", "--fibre", "manila", "--size", "24 mm", "--walk", "300 m", "--tally", "0"])
+            .0,
+        2
+    );
+}
