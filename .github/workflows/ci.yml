@@ -148,7 +148,33 @@ jobs:
           $sw knots
           $sw list splices
           $sw explain after-turn
+          $sw explain --find sledge
           $sw examples
+          $sw grommet --fibre manila --size "16 mm" --inside "200 mm"
+          $sw serve --fibre hemp --size "24 mm" --length "2 m"
+          $sw spin --fibre hemp --count "300 ft/lb" --yarns 84 --walk "300 m"
+          $sw top --fibre manila --size "24 mm" --laying "30 rpm"
+          $sw wet --fibre manila --size "24 mm" --length "20 m"
+          $sw quote examples/brackenholme.toml --fibre hemp --size "20 mm" --length "30 m" --count 2 --ends eye,back --eye "300 mm" --tarred half
+          $sw match --fibre hemp --size "3 in circ" --old-lay "2.4 in"
+          $sw weigh --fibre manila --mass "84 kg" --length "120 fathom"
+          $sw weigh --fibre manila --mass "0.7 lb/fathom"
+          $sw identify --size "20 mm" --weight "27 kg/100m" --sinks
+          $sw design --fibre manila --size "24 mm" --compare hardness
+          $sw design --fibre manila --size "40 mm" --compare kind
+          $sw hooks --fibre manila --size "24 mm" --walk "300 m" --tally 10
+          $sw coil --fibre manila --size "24 mm" --svg drawings/coil.svg
+          $sw fibres --json
+          $sw fibres --book examples/thornbury.toml
+          $sw fibre "thornbury hemp" --book examples/thornbury.toml
+          $sw knots --json
+          $sw check examples/thornbury.toml --json || [ $? -eq 3 ]
+          $sw check examples/thornbury.toml --rule strength || [ $? -eq 3 ]
+          $sw log examples/brackenholme-log.toml --due 2025-12-31 || [ $? -eq 3 ]
+          $sw breaks examples/brackenholme-breaks.csv --against examples/brackenholme-breaks.csv
+          $sw cost examples/brackenholme.toml --runs
+          $sw plan examples/brackenholme.toml --json
+          $sw schedule examples/brackenholme.toml --json
       - uses: actions/upload-artifact@v4
         with:
           name: drawings

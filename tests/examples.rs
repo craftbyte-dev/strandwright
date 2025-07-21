@@ -75,3 +75,67 @@ fn every_command_refuses_an_unknown_flag() {
         assert_eq!(code, 2, "{name}: {out}");
     }
 }
+
+#[test]
+fn ci_runs_every_command() {
+    let ci = std::fs::read_to_string(format!(
+        "{}/.github/workflows/ci.yml",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap();
+    let job = ci
+        .split("  examples:")
+        .nth(1)
+        .expect("the CI has an examples job");
+    // the command is the first word after $sw that is not a flag
+    let run: Vec<&str> = job
+        .lines()
+        .filter_map(|l| {
+            let mut words = l.split_whitespace().skip_while(|w| *w != "$sw").skip(1);
+            words.find(|w| !w.starts_with("--"))
+        })
+        .collect();
+    for name in command_names() {
+        assert!(
+            run.contains(&name.as_str()),
+            "the CI examples never run {name}"
+        );
+    }
+}
+
+#[test]
+fn the_changelog_leads_with_this_version() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    let log = std::fs::read_to_string(format!("{root}/CHANGELOG.md")).unwrap();
+    let first = log.lines().find(|l| l.starts_with("## ")).unwrap();
+    let version = env!("CARGO_PKG_VERSION");
+    assert!(
+        first.starts_with(&format!("## {version},")),
+        "{first} is not {version}"
+    );
+    let (code, out) = common::run(&["--version"]);
+    assert_eq!(code, 0);
+    assert_eq!(out.trim(), format!("strandwright {version}"));
+}
+
+#[test]
+fn every_file_the_ci_reads_is_there() {
+    let root = env!("CARGO_MANIFEST_DIR");
+    let ci = std::fs::read_to_string(format!("{root}/.github/workflows/ci.yml")).unwrap();
+    let mut named = 0;
+    for word in ci.split(|c: char| c.is_whitespace() || c == '"') {
+        let Some(rest) = word.strip_prefix("examples/") else {
+            continue;
+        };
+        let rest = rest.trim_end_matches([';', ',', ')']);
+        if rest.contains('$') || rest.starts_with("no-such") {
+            continue;
+        }
+        assert!(
+            std::path::Path::new(&format!("{root}/examples/{rest}")).exists(),
+            "the CI reads examples/{rest}"
+        );
+        named += 1;
+    }
+    assert!(named > 20, "{named}");
+}

@@ -1,5 +1,19 @@
 # Changes
 
+## 0.3.0, 2025-07-21
+
+- A ropery's own tested fibres in the order book, beside the catalogue's.
+- Checks for ropes that must float, fibres that perish or rot outdoors, due dates the ropery
+  cannot keep and loads given without a use; `check --rule` and `check --json`.
+- Setup time for each run and closed days in the schedule; costs by the run; quotes.
+- Splicing, serving, grommets, the laying top and sledge, spinning, wet shrinkage, ropes over
+  a pin and uneven yarn; matching an old rope's lay, sizing a rope by weight, and naming an
+  unknown rope's fibre.
+- Break records compared with Welch's test, Weibull plots, and inspections recorded into the
+  rope log with the next due date.
+- Drawings of the walk, the schedule and a coil, linked from the report; JSON for the plan,
+  the schedule, the catalogues and the check.
+
 ## 0.2.0, 2025-05-21
 
 - Order books in TOML: plan the runs of the walk, schedule the spinning frames and the walk,
